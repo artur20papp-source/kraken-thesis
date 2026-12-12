@@ -16,8 +16,8 @@
   .ke svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
             transform-origin: 50% 50%; will-change: transform; }
   .ke { will-change: transform, opacity; }
-  .ke.gone { visibility: hidden; transform: scale(9);
-            transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 2.8s; }
+  .ke.gone { visibility: hidden; transform: scale(7);
+            transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 2.05s; }
   /* the blackout sits outside the zooming eye, so whatever the browser does with the huge scaled layer
      is always hidden behind solid black before the thesis rolls in */
   .blackout { position: fixed; inset: 0; z-index: 15; background: #000; opacity: 0; pointer-events: none; }
@@ -26,7 +26,7 @@
   .ke-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; }
   .ke.gone .ke-dark { opacity: 1; transition: opacity 1.4s cubic-bezier(.4,0,.6,1) .7s; }
   /* the heavy, blurred water layers bow out first, so the zoom stays fluid */
-  .ke.gone .ke-rays, .ke.gone .ke-caustic, .ke.gone .ke-glow, .ke.gone .ke-particles, .ke.gone .ke-water, .ke.gone .ke-haze, .ke.gone #snow { opacity: 0; transition: opacity .5s ease; animation-play-state: paused; }
+  .ke.gone .ke-rays, .ke.gone .ke-caus-wrap, .ke.gone .ke-glow, .ke.gone .ke-particles, .ke.gone .ke-water, .ke.gone .ke-haze, .ke.gone #snow { opacity: 0; transition: opacity .5s ease; animation-play-state: paused; }
   
 
   /* dark studio around the eye: vignette so the edges of the skin fall into black */
@@ -53,14 +53,14 @@
   .ke-haze { position: absolute; inset: 0; pointer-events: none;
              background: linear-gradient(180deg, rgba(40,70,110,.08) 0%, rgba(20,30,70,.03) 45%, rgba(0,0,0,0) 70%); }
   /* light from the surface, shimmering on everything (caustics), two layers moving against each other */
-  .ke-caustic { position: absolute; inset: -10%; pointer-events: none; mix-blend-mode: screen; opacity: .09;
-                background-size: 900px 560px; filter: blur(1.5px);
-                -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%);
-                        mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%); }
-  .ke-caustic.a { animation: ke-caus-a 26s linear infinite; }
-  .ke-caustic.b { animation: ke-caus-b 34s linear infinite; opacity: .06; background-size: 1200px 760px; }
-  @keyframes ke-caus-a { to { background-position: 900px 560px; } }
-  @keyframes ke-caus-b { to { background-position: -1200px 760px; } }
+  .ke-caus-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
+                  -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%);
+                          mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%); }
+  .ke-caustic { position: absolute; pointer-events: none; opacity: .09; background-size: 900px 560px; will-change: transform; }
+  .ke-caustic.a { inset: -560px 0 0 -900px; animation: ke-caus-a 26s linear infinite; }
+  .ke-caustic.b { inset: -760px -1200px 0 0; animation: ke-caus-b 34s linear infinite; opacity: .06; background-size: 1200px 760px; }
+  @keyframes ke-caus-a { to { transform: translate3d(900px, 560px, 0); } }
+  @keyframes ke-caus-b { to { transform: translate3d(-1200px, 760px, 0); } }
   /* shafts of light coming down through the water, slowly swaying */
   .ke-rays { position: absolute; left: -20%; right: -20%; top: -30%; height: 110%; pointer-events: none;
              mix-blend-mode: screen; opacity: .3; filter: blur(22px); transform-origin: 50% 0;
@@ -69,7 +69,7 @@
                          rgba(180,160,255,.06) 300px, rgba(150,180,255,0) 360px);
              -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.4) 45%, transparent 80%);
                      mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.4) 45%, transparent 80%);
-             animation: ke-rays 18s ease-in-out infinite; }
+             animation: ke-rays 18s ease-in-out infinite; will-change: transform, opacity; }
   @keyframes ke-rays { 0%, 100% { transform: skewX(-6deg) translateX(0); opacity: .22; }
                        50% { transform: skewX(5deg) translateX(40px); opacity: .34; } }
   /* marine snow and bubbles, drawn on a canvas */
@@ -89,9 +89,13 @@
      unfolding to full size as the eye fades */
   /* the eye does not fade: we keep flying into it, and the thesis opens up inside it, over the eye */
   /* ...then, out of the dark, the thesis rolls in from the bottom */
-  .reader { transform: translateY(100%); will-change: transform; z-index: 20; pointer-events: none;
-            transition: transform 1.6s cubic-bezier(.2,.8,.2,1) 2.8s; }
-  body.in .reader { transform: none; pointer-events: auto; will-change: auto; }
+  .reader { transform: translateY(100%); will-change: transform; z-index: 20; pointer-events: none; }
+  /* prime: the thesis is laid out in place under the black, so the browser draws the pages before they
+     move; the roll then only slides a finished picture */
+  .reader.prime { transform: none; z-index: 14; }
+  .reader.roll { transform: none; transition: transform 1.6s cubic-bezier(.2,.8,.2,1); }
+  .reader.done { transform: none; pointer-events: auto; will-change: auto; }
+  .reader:not(.done) .bar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .reader { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth;
             background: radial-gradient(circle, #151515 1px, transparent 1.3px) 12px 12px / 24px 24px, #050505; }
   .reader::-webkit-scrollbar { width: 10px; }
@@ -222,7 +226,7 @@
         <feComponentTransfer><feFuncR type="linear" slope=".62"/><feFuncG type="linear" slope=".62"/><feFuncB type="linear" slope=".66"/></feComponentTransfer>
       </filter>
       <pattern id="skin" patternUnits="userSpaceOnUse" x="-240" y="-150" width="2080" height="1300">
-        <image id="skinImg" width="2080" height="1300" preserveAspectRatio="none" filter="url(#skinDark)"/>
+        <image id="skinImg" width="2080" height="1300" preserveAspectRatio="none"/>
       </pattern>
       <clipPath id="aperture"><path id="apPath"/></clipPath>
       <!-- the eyeball is wet and dark at the corners, where the lids shade it -->
@@ -293,8 +297,7 @@
       <path id="creaseHi3" stroke-width="4"/>
     </g>
   </svg>
-  <div class="ke-caustic a" id="causA"></div>
-  <div class="ke-caustic b" id="causB"></div>
+  <div class="ke-caus-wrap"><div class="ke-caustic a" id="causA"></div><div class="ke-caustic b" id="causB"></div></div>
   <div class="ke-rays"></div>
   <div class="ke-water"></div>
   <div class="ke-haze"></div>
@@ -350,7 +353,18 @@
       <feComposite in="spec" in2="sk" operator="arithmetic" k1="0" k2=".10" k3="1" k4="0"/>
     </filter>
     <rect width="100%" height="100%" filter="url(#f)"/></svg>`;
-  rasterise(skinSvg, 2080, 1300, url => $("skinImg").setAttribute("href", url));
+  rasterise(skinSvg, 2080, 1300, url => {
+    // drain the skin toward black once: saturation .3, then darken (as the old skinDark filter did)
+    const im = new Image(); im.onload = () => {
+      const c = document.createElement("canvas"); c.width = 2080; c.height = 1300; const g = c.getContext("2d");
+      g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) {
+        const r = a[i], gg = a[i + 1], b = a[i + 2], l = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+        a[i] = (l + (r - l) * 0.3) * 0.62; a[i + 1] = (l + (gg - l) * 0.3) * 0.62; a[i + 2] = (l + (b - l) * 0.3) * 0.66;
+      }
+      g.putImageData(d, 0, 0); $("skinImg").setAttribute("href", c.toDataURL("image/png"));
+    }; im.src = url;
+  });
 
   function rasterise(svg, w, h, done) {
     const img = new Image();
@@ -433,7 +447,7 @@
   (function snow() {
     const cv = $("snow"), g = cv.getContext("2d");
     let w, h, dpr;
-    function size() { dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    function size() { dpr = Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
       cv.width = w * dpr; cv.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
     size(); addEventListener("resize", size);
     const rnd = Math.random, specks = [], bubbles = [];
@@ -450,7 +464,8 @@
         bubbles.push({ x: x + (rnd() - 0.5) * 30, y: h + 10 + i * (18 + rnd() * 26), r: 1.5 + rnd() * 4,
                        vy: 40 + rnd() * 30, ph: rnd() * 6.28 });
     }
-    const bub = setInterval(() => { if (window.keEntered) return clearInterval(bub); if (rnd() < 0.3) newBubble(); }, 6000);
+    setTimeout(() => window.keEntered || newBubble(), 1500);
+    const bub = setInterval(() => { if (window.keEntered) return clearInterval(bub); if (rnd() < 0.6) newBubble(); }, 5000);
     let last = performance.now();
     function tick(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -558,12 +573,23 @@
     entering = true; dilateTarget = 0.8; openTarget = 0.82;
     lookTarget = { x: 30, y: -440 };
     ke.classList.add("gone"); document.body.classList.add("in"); window.keEntered = true;
-    setTimeout(() => { ke.style.display = "none"; eyeDone = true; }, 3000);
+    // once the roll is mostly done, freeze the eye's drawing: from here the zoom only scales a finished
+    // picture, instead of redrawing the whole eye at many times its size every frame
+    freezeAt = performance.now() + 1250;
+    const rd = $("reader");
+    setTimeout(() => rd.classList.add("prime"), 2050);
+    setTimeout(() => { rd.classList.remove("prime"); void rd.offsetHeight; rd.classList.add("roll"); }, 2800);
+    setTimeout(() => rd.classList.add("done"), 4450);
+    // the water layers (blends, blurs) have faded out by now: drop them, so the GPU only scales the eye
+    setTimeout(() => ke.querySelectorAll(".ke-rays, .ke-caus-wrap, .ke-glow, .ke-particles, .ke-water, .ke-haze")
+      .forEach(e => e.style.display = "none"), 560);
+    setTimeout(() => { ke.style.display = "none"; eyeDone = true; }, 2100);
   });
-  let eyeDone = false;
+  let eyeDone = false, freezeAt = Infinity;
 
-  let last = performance.now();
+  let last = performance.now(), lastO = -1, lastL = { x: 1e9, y: 0 }, lastD = -1;
   function frame(now) {
+    if (now > freezeAt) return;
     const dt = Math.min(50, now - last); last = now;
     // openness: the eye opens slowly at first load, then blinks follow the blink curve
     open += (openTarget - open) * (1 - Math.pow(0.0025, dt / 1000));
@@ -574,17 +600,22 @@
       if (blinkT.double && t > 1700) o = Math.min(o, blinkCurve(t - 1700));
       if (t > (blinkT.double ? 3300 : 1600)) blinkT = null;
     }
-    drawLids(o);
+    if (Math.abs(o - lastO) > 0.0004) { drawLids(o); lastO = o; }
     // eye movement: quick, like a saccade, then settles
     const k = 1 - Math.pow(entering ? 0.2 : 0.0004, dt / 1000);
     look.x += (lookTarget.x - look.x) * k; look.y += (lookTarget.y - look.y) * k;
-    iris.setAttribute("transform", `translate(${look.x} ${look.y})`);
-    gloss.setAttribute("transform", `translate(${-look.x * 0.12} ${-look.y * 0.12})`);
+    if (Math.abs(look.x - lastL.x) + Math.abs(look.y - lastL.y) > 0.08) {
+      lastL = { x: look.x, y: look.y };
+      iris.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
+      gloss.setAttribute("transform", `translate(${(-look.x * 0.12).toFixed(2)} ${(-look.y * 0.12).toFixed(2)})`);
+    }
     // pupil: a horizontal slit that widens on hover and breathes slowly
     const breathe = 1 + 0.08 * Math.sin(now / 1400);
     const want = entering ? dilateTarget : (hovering ? 1.9 : 1) * breathe;
     dilate += (want - dilate) * (1 - Math.pow(entering ? 0.02 : 0.08, dt / 1000));
     // an octopus pupil: a horizontal bar with rounded ends, its top edge slightly dipped in the middle
+    if (Math.abs(dilate - lastD) < 0.003) { if (!eyeDone) requestAnimationFrame(frame); return; }
+    lastD = dilate;
     const h = 64 * dilate, w = 250 * (1 + (dilate - 1) * 0.3), hw = w / 2, hh = h / 2, r = Math.min(hh, hw);
     pupilRect.setAttribute("d",
       `M${-hw + r},${-hh} Q0,${-hh + h * 0.14} ${hw - r},${-hh} A${r},${r} 0 0 1 ${hw - r},${hh}` +
@@ -607,7 +638,7 @@ const V = 13;
   const pages = [];
   for (let i = 1; i <= N; i++) {
     const pg = document.createElement("div"); pg.className = "page"; pg.id = "p" + i;
-    const img = new Image(); img.src = `pages/p${i}.webp?v=${V}`; img.alt = `Page ${i}`; img.loading = "eager"; img.decoding = "async";
+    const img = new Image(); img.src = `pages/p${i}.webp?v=${V}`; img.alt = `Page ${i}`; img.loading = "eager"; img.decoding = "async"; if (i <= 2) img.decode().catch(() => {});
     pg.appendChild(img);
     for (const l of links[i - 1] || []) {
       const a = document.createElement("a");
