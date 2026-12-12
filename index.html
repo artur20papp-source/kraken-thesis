@@ -731,7 +731,9 @@ const V = 13;
   // page, how far down the page (0 top, 1 bottom), which side, title, text (my own words)
   const NOTES = [
     { page: 1, y: .04, side: "left", title: "Brainstorming",
-      text: "I chose Kraken because I found its geopolitical intricacies interesting. I discussed my ideas with AI and got public documents from my cousin, who studies security at Masaryk University. I used them to check what I already knew, especially about China's tactics in the South China Sea." }
+      text: "I chose Kraken because I found its geopolitical intricacies interesting. I discussed my ideas with AI and got public documents from my cousin, who studies security at Masaryk University. I used them to check what I already knew, especially about China's tactics in the South China Sea." },
+    { page: 1, y: .287, side: "right", title: "Key data",
+      text: "All figures come from Kraken's own reports. I read every PDF Kraken Robotics publishes on its website: annual and quarterly reports, investor presentations and product documents." }
   ];
   const btn = document.getElementById("notesBtn"), box = document.getElementById("pages");
   const els = NOTES.map(n => {
