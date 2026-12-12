@@ -207,7 +207,7 @@
     </div>
     <div class="bar-title">KRAKEN&nbsp;&nbsp;<span>ROBOTICS</span></div>
     <div class="group">
-      <a class="btn" href="Kraken_Robotics_Investment_Thesis.pdf" download>&#8595;&nbsp;PDF</a>
+      <a class="btn" href="Kraken_Robotics_Investment_Thesis.pdf?v=13" download="Kraken_Robotics_Investment_Thesis.pdf">&#8595;&nbsp;PDF</a>
     </div>
   </div>
   <div class="pages" id="pages"></div>
@@ -597,15 +597,17 @@
 </script>
 
 <script>
+// bump V whenever the thesis pages change, so browsers fetch the new pages instead of old cached ones
+const V = 13;
 // the reader: one picture per page, with the PDF's links laid over it as clickable areas
 (async function () {
   const N = 9, box = document.getElementById("pages"), reader = document.getElementById("reader");
   let links = [];
-  try { links = await (await fetch("pages/links.json")).json(); } catch (e) {}
+  try { links = await (await fetch(`pages/links.json?v=${V}`)).json(); } catch (e) {}
   const pages = [];
   for (let i = 1; i <= N; i++) {
     const pg = document.createElement("div"); pg.className = "page"; pg.id = "p" + i;
-    const img = new Image(); img.src = `pages/p${i}.webp`; img.alt = `Page ${i}`; img.loading = "eager"; img.decoding = "async";
+    const img = new Image(); img.src = `pages/p${i}.webp?v=${V}`; img.alt = `Page ${i}`; img.loading = "eager"; img.decoding = "async";
     pg.appendChild(img);
     for (const l of links[i - 1] || []) {
       const a = document.createElement("a");
