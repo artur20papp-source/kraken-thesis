@@ -143,9 +143,11 @@
   .pop .win-bar i { width: 8px; height: 8px; border-radius: 50%; background: #d6cbe6; }
   .pop .win-url { flex: 1; margin-left: 8px; height: 16px; line-height: 16px; border-radius: 999px; background: #fff;
                   font-size: 9.5px; color: #71717a; padding: 0 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pop .win-view { position: relative; display: block; height: 260px; overflow: hidden; cursor: pointer; background: #fafafa; }
-  .pop .win-view iframe { position: absolute; left: 0; top: 0; width: 1240px; height: 698px; border: 0;
-                          transform: scale(.3613); transform-origin: 0 0; pointer-events: none; }
+  .pop .win-view { position: relative; display: block; height: 380px; overflow: hidden; background: #fafafa; }
+  .pop .win-view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .pop .win-open { font-size: 10px; font-weight: 600; color: #53317b; text-decoration: none; padding: 2px 8px;
+                   border-radius: 999px; background: rgba(132,86,188,.12); white-space: nowrap; }
+  .pop .win-open:hover { background: #6b3fa0; color: #fff; }
   .pop .win-load { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #9f7acb;
                    background: #fafafa; transition: opacity .3s ease; pointer-events: none; }
   .pop .win-cap { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11px; color: #71717a; }
@@ -763,8 +765,15 @@ const V = 13;
     }
   }, 100);
   pop.addEventListener("pointerenter", () => clearTimeout(hideT));
-  pop.addEventListener("pointerleave", () => hideSoon());
-  document.getElementById("reader").addEventListener("scroll", () => hide(), { passive: true });
+  pop.addEventListener("pointerleave", e => { if (e.relatedTarget === null && pop.querySelector("iframe")) return; hideSoon(); });
+  // ...and close it once the pointer is back on the page, away from the window and its marker
+  document.addEventListener("pointermove", e => {
+    if (!pop.classList.contains("on") || !pop.querySelector("iframe")) return;
+    if (pop.contains(e.target) || (owner && owner.contains(e.target))) return;
+    if (!e.target.classList || !e.target.classList.contains("hot")) hideSoon();
+  }, { passive: true });
+  // scrolling the thesis closes a pop-up, except when the scroll came from reading inside a news window
+  document.getElementById("reader").addEventListener("scroll", () => { if (!pop.matches(".on:hover") && !pop.querySelector("iframe:hover, iframe:focus")) hide(); }, { passive: true });
   function show(h, el) {
     clearTimeout(hideT);
     if (owner !== el) {
@@ -806,15 +815,16 @@ const V = 13;
     el.style.width = "480px";
     const u = new URL(n.url);
     el.innerHTML = `<div class="win">
-        <div class="win-bar"><i></i><i></i><i></i><span class="win-url">${u.hostname.replace(/^www\./, "")}${u.pathname.length > 34 ? u.pathname.slice(0, 34) + "…" : u.pathname}</span></div>
-        <a class="win-view" href="${n.url}" target="_blank" rel="noopener noreferrer" title="Open the article">
-          <iframe src="${n.url}" loading="eager" referrerpolicy="no-referrer" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+        <div class="win-bar"><i></i><i></i><i></i><span class="win-url">${u.hostname.replace(/^www\./, "")}${u.pathname.length > 30 ? u.pathname.slice(0, 30) + "…" : u.pathname}</span>
+          <a class="win-open" href="${n.url}" target="_blank" rel="noopener noreferrer">Open ↗</a></div>
+        <div class="win-view">
+          <iframe src="${n.url}" loading="eager" referrerpolicy="no-referrer" sandbox="allow-same-origin" title="${n.outlet}: ${n.head.replace(/"/g, "&quot;")}"></iframe>
           <span class="win-load">Loading ${n.outlet}…</span>
-        </a>
+        </div>
       </div>
       <div class="win-cap"><span class="win-tag ${n.status === "Confirmed" ? "c" : "s"}">${n.status} sabotage</span><span>${n.year} · ${n.site}</span></div>
       <div class="win-head">${n.head}</div>
-      <div class="src">${n.outlet}, ${n.date}. Click the window to read it on their site.</div>`;
+      <div class="src">${n.outlet}, ${n.date}. Scroll the window to read, or open it on their site.</div>`;
     const f = el.querySelector("iframe");
     f.addEventListener("load", () => el.querySelector(".win-load").style.opacity = 0);
   }
