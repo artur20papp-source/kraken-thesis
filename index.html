@@ -261,7 +261,8 @@
   <!-- the eye is split into layers the GPU keeps apart: only the iris layer is redrawn as it moves,
        the gloss slides as a finished picture, and the blurred lids are drawn once -->
   <svg id="eyeIris" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g clip-path="url(#aperture)">
+    <defs><clipPath id="apertureI"><path id="apPathI"/></clipPath></defs>
+    <g clip-path="url(#apertureI)">
       <g id="iris">
         <image id="irisImg" x="480" y="180" width="640" height="640"/>
         <g id="pupil" transform="translate(800 500)">
@@ -272,7 +273,8 @@
     </g>
   </svg>
   <svg id="eyeLids" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g clip-path="url(#aperture)">
+    <defs><clipPath id="apertureL"><path id="apPathL"/></clipPath></defs>
+    <g clip-path="url(#apertureL)">
       <!-- the upper lid shades the top of the eye -->
       <rect x="0" y="0" width="1600" height="1000" fill="url(#topShade)"/>
       <!-- the lids' shadow and a dark rim where eye meets lid -->
@@ -514,7 +516,9 @@
   }
   function drawLids(open) {
     const p = lidPaths(Math.max(open, 0.002));
-    $("apPath").setAttribute("d", p.ap);
+    $("apPath").setAttribute("d", p.ap); $("apPathI").setAttribute("d", p.ap); $("apPathL").setAttribute("d", p.ap);
+    // the reflection sits on the eye: it goes as the lid comes down
+    $("glossWrap").style.opacity = Math.max(0, Math.min(1, (open - 0.55) / 0.35)).toFixed(3);
     $("apShadow").setAttribute("d", p.ap);
     $("rimDark").setAttribute("d", p.ap);
     $("lidMargin").setAttribute("d", p.ap);
