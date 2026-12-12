@@ -94,7 +94,7 @@
   /* prime: the thesis is laid out in place under the black, so the browser draws the pages before they
      move; the roll then only slides a finished picture */
   .reader.prime { transform: none; z-index: 14; }
-  .reader.roll { transform: none; transition: transform 1.6s cubic-bezier(.2,.8,.2,1); }
+  .reader.roll { transform: none; transition: transform 1s cubic-bezier(.2,.8,.2,1); }
   .reader.done { transform: none; pointer-events: auto; will-change: auto; }
   .reader:not(.done) .bar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .reader { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth;
@@ -632,8 +632,8 @@
     freezeAt = performance.now() + 1250;
     const rd = $("reader");
     setTimeout(() => rd.classList.add("prime"), 2050);
-    setTimeout(() => { rd.classList.remove("prime"); void rd.offsetHeight; rd.classList.add("roll"); }, 2800);
-    setTimeout(() => rd.classList.add("done"), 4450);
+    setTimeout(() => { rd.classList.remove("prime"); void rd.offsetHeight; rd.classList.add("roll"); }, 2300);
+    setTimeout(() => rd.classList.add("done"), 3350);
     // the water layers (blends, blurs) have faded out by now: drop them, so the GPU only scales the eye
     setTimeout(() => ke.querySelectorAll(".ke-rays, .ke-caus-wrap, .ke-glow, .ke-particles, .ke-water, .ke-haze")
       .forEach(e => e.style.display = "none"), 560);
