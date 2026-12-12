@@ -18,11 +18,11 @@
   .ke { will-change: transform, opacity; }
   .ke-gloss { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
   .ke.gone { visibility: hidden; transform: scale(7);
-            transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 2.05s; }
+            transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 1.55s; }
   /* the blackout sits outside the zooming eye, so whatever the browser does with the huge scaled layer
      is always hidden behind solid black before the thesis rolls in */
   .blackout { position: fixed; inset: 0; z-index: 15; background: #000; opacity: 0; pointer-events: none; }
-  body.in .blackout { opacity: 1; transition: opacity 1.3s cubic-bezier(.4,0,.6,1) .7s; }
+  body.in .blackout { opacity: 1; transition: opacity 1s cubic-bezier(.4,0,.6,1) .5s; }
   /* as we sink into the eye it goes pitch black */
   .ke-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; }
   .ke.gone .ke-dark { opacity: 1; transition: opacity 1.4s cubic-bezier(.4,0,.6,1) .7s; }
@@ -631,13 +631,13 @@
     // picture, instead of redrawing the whole eye at many times its size every frame
     freezeAt = performance.now() + 1250;
     const rd = $("reader");
-    setTimeout(() => rd.classList.add("prime"), 2050);
-    setTimeout(() => { rd.classList.remove("prime"); void rd.offsetHeight; rd.classList.add("roll"); }, 2300);
-    setTimeout(() => rd.classList.add("done"), 3350);
+    setTimeout(() => rd.classList.add("prime"), 1550);
+    setTimeout(() => { rd.classList.remove("prime"); void rd.offsetHeight; rd.classList.add("roll"); }, 1800);
+    setTimeout(() => rd.classList.add("done"), 2850);
     // the water layers (blends, blurs) have faded out by now: drop them, so the GPU only scales the eye
     setTimeout(() => ke.querySelectorAll(".ke-rays, .ke-caus-wrap, .ke-glow, .ke-particles, .ke-water, .ke-haze")
       .forEach(e => e.style.display = "none"), 560);
-    setTimeout(() => { ke.style.display = "none"; eyeDone = true; }, 2100);
+    setTimeout(() => { ke.style.display = "none"; eyeDone = true; }, 1600);
   });
   let eyeDone = false, freezeAt = Infinity;
 
