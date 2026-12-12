@@ -119,6 +119,21 @@
           box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04); overflow: hidden;
           contain: layout paint; }
   .page img { width: 100%; height: 100%; display: block; }
+  /* notes beside the pages: the Notes button makes room on both sides and lays them out next to their spot */
+  :root { --note-w: clamp(190px, 20vw, 280px); }
+  .pages { position: relative; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+  body.notes .pages { width: min(880px, calc(100vw - 2 * var(--note-w) - 96px)); }
+  .btn.on { background: #6b3fa0; color: #fff; }
+  .note { position: absolute; width: var(--note-w); box-sizing: border-box; padding: 14px 16px 15px; border-radius: 10px;
+          background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(250,247,255,.78));
+          border: 1px solid rgba(255,255,255,.7); box-shadow: 0 14px 40px rgba(0,0,0,.45);
+          color: #111; font-size: 13px; line-height: 1.5; opacity: 0; pointer-events: none;
+          transform: translateY(8px); transition: opacity .4s ease, transform .4s ease; }
+  body.notes .note { opacity: 1; transform: none; pointer-events: auto; transition-delay: .25s; }
+  .note h4 { margin: 0 0 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #53317b; }
+  .note p { margin: 0; }
+  .note::after { content: ""; position: absolute; top: 18px; width: 18px; height: 1px; background: rgba(185,159,217,.7); }
+  .note.left::after { right: -19px; } .note.right::after { left: -19px; }
   .page a { position: absolute; display: block; border-radius: 2px; }
   .page a:hover { background: rgba(107,63,160,.12); }
 
@@ -234,6 +249,7 @@
     </div>
     <div class="bar-title">KRAKEN&nbsp;&nbsp;<span>ROBOTICS</span></div>
     <div class="group">
+      <button class="btn" id="notesBtn" aria-pressed="false">Notes</button>
       <a class="btn" href="Kraken_Robotics_Investment_Thesis.pdf?v=13" download="Kraken_Robotics_Investment_Thesis.pdf">&#8595;&nbsp;PDF</a>
     </div>
   </div>
@@ -709,6 +725,37 @@ const V = 13;
 })();
 </script>
 
+<script>
+// ---------- notes beside the thesis: my own comments, on the left or right of the page they belong to ----------
+(function () {
+  // page, how far down the page (0 top, 1 bottom), which side, title, text (my own words)
+  const NOTES = [
+    { page: 1, y: .04, side: "left", title: "Brainstorming",
+      text: "I spent a considerate amount of time choosing this stock to analyse based on the information i would need to find, especially related to geopolitics which i love and learn something new about the technology. I then talked with ai and got some data from my cousin who studies security at Masarykova university who sent me some public documents which i used to prove what i already new especially which chinas tactics in the south china sea." }
+  ];
+  const btn = document.getElementById("notesBtn"), box = document.getElementById("pages");
+  const els = NOTES.map(n => {
+    const el = document.createElement("div"); el.className = "note " + n.side;
+    el.innerHTML = `<h4></h4><p></p>`; el.querySelector("h4").textContent = n.title; el.querySelector("p").textContent = n.text;
+    box.appendChild(el); return el;
+  });
+  function lay() {
+    const gap = 28;
+    NOTES.forEach((n, i) => {
+      const pg = document.getElementById("p" + n.page); if (!pg) return;
+      const el = els[i];
+      el.style.top = pg.offsetTop + n.y * pg.offsetHeight + "px";
+      if (n.side === "left") { el.style.left = ""; el.style.right = `calc(100% + ${gap}px)`; }
+      else { el.style.right = ""; el.style.left = `calc(100% + ${gap}px)`; }
+    });
+  }
+  new ResizeObserver(lay).observe(box);
+  btn.onclick = () => {
+    const on = document.body.classList.toggle("notes");
+    btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on);
+  };
+})();
+</script>
 <script>
 // ---------- pop-ups: hover a marked spot on a page to see more ----------
 (function () {
