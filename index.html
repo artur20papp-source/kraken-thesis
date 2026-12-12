@@ -143,8 +143,10 @@
   .pop .win-bar i { width: 8px; height: 8px; border-radius: 50%; background: #d6cbe6; }
   .pop .win-url { flex: 1; margin-left: 8px; height: 16px; line-height: 16px; border-radius: 999px; background: #fff;
                   font-size: 9.5px; color: #71717a; padding: 0 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pop .win-view { position: relative; display: block; height: 380px; overflow: hidden; background: #fafafa; }
-  .pop .win-view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .pop .win-view { position: relative; display: block; height: min(calc(100vh - 230px), 760px); overflow: hidden; background: #fafafa; }
+  /* the article a touch larger than life, so it reads comfortably in the small window */
+  .pop .win-view iframe { position: absolute; left: 0; top: 0; width: calc(100% / 1.12); height: calc(100% / 1.12); border: 0;
+                          transform: scale(1.12); transform-origin: 0 0; }
   .pop .win-open { font-size: 10px; font-weight: 600; color: #53317b; text-decoration: none; padding: 2px 8px;
                    border-radius: 999px; background: rgba(132,86,188,.12); white-space: nowrap; }
   .pop .win-open:hover { background: #6b3fa0; color: #fff; }
@@ -796,12 +798,10 @@ const V = 13;
         // no room beside it: go above or below all the markers of this map
         const all = [...el.parentNode.querySelectorAll(".hot.beside")].map(n => n.getBoundingClientRect());
         const top = Math.min(...all.map(b => b.top)), bot = Math.max(...all.map(b => b.bottom));
-        const below = innerHeight - 10 - (bot + 12), above = top - 12 - 66, room = Math.max(below, above);
-        // too tall for the room left: shorten the window onto the article so the map stays clear
-        const view = pop.querySelector(".win-view");
-        if (view && ph > room) { const vh = Math.max(110, view.offsetHeight - (ph - room)); view.style.height = vh + "px"; }
-        const ph2 = pop.offsetHeight;
-        y = below >= above ? bot + 12 : top - ph2 - 12;
+        // above or below the markers if the window fits there; if not, keep it full size and centred
+        const below = innerHeight - 10 - (bot + 12), above = top - 12 - 66;
+        if (ph <= below) y = bot + 12; else if (ph <= above) y = top - ph - 12;
+        else y = 66 + Math.max(0, (innerHeight - 76 - ph) / 2);
       }
     }
     x = Math.max(10, Math.min(innerWidth - pw - 10, x));
@@ -812,7 +812,7 @@ const V = 13;
 
   // ---------- the attacks on the map, each with a window onto the news story ----------
   function news(el, n) {
-    el.style.width = "480px";
+    el.style.width = Math.min(760, innerWidth - 20) + "px";
     const u = new URL(n.url);
     el.innerHTML = `<div class="win">
         <div class="win-bar"><i></i><i></i><i></i><span class="win-url">${u.hostname.replace(/^www\./, "")}${u.pathname.length > 30 ? u.pathname.slice(0, 30) + "…" : u.pathname}</span>
