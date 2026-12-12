@@ -787,8 +787,8 @@ const V = 13;
   }
   function place(el) {
     const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
-    let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 12;
-    if (y + ph > innerHeight - 10) y = r.top - ph - 12;
+    // every pop-up opens in the same place: right under its area, lined up with the area's left edge
+    let x = r.left, y = r.bottom + 8;
     // map windows: always in the same place, right under the map, so they never cover the points;
     // hovering another point only swaps the article
     if (el._beside) {
@@ -802,7 +802,7 @@ const V = 13;
       return;
     }
     x = Math.max(10, Math.min(innerWidth - pw - 10, x));
-    pop.style.left = x + "px"; pop.style.top = Math.max(66, y) + "px";
+    pop.style.left = x + "px"; pop.style.top = y + "px";
   }
   function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 220); }
   function hide() { pop.classList.remove("on"); owner && owner.classList.remove("on"); owner = null; }
