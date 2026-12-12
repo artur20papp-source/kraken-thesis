@@ -753,7 +753,7 @@ const V = 13;
   ];
   function banks(el) {
     el.style.width = "400px";
-    const MINE = 4.75, PRICE = 3.08, CONS = 5.00, ME = "#e0782f";
+    const MINE = 4.75, PRICE = 3.08, CONS = 5.00, ME = "#2a1340";
     // my target sits among the banks, in its own colour; the price is the axis everything is measured from
     const rows = [...BANKS, { b: "My target", r: "Buy", t: MINE, me: true }].sort((a, z) => a.t - z.t);
     const W = 364, L = 150, lo = 2, hi = 8.5, X = v => L + (v - lo) / (hi - lo) * (W - L - 8), rowH = 26, top = 22, H = top + rows.length * rowH + 30;
