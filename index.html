@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kraken Robotics · Investment thesis</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #030204; color: #e9e6ef;
+               font-family: 'Hanken Grotesk', Arial, sans-serif; overflow: hidden; }
+
+  /* start screen: a kraken's eye, very close, looking at you. Click it to enter */
+  .ke { position: fixed; inset: 0; z-index: 10; cursor: pointer; background: #030204;
+        transform-origin: 50% 50%;
+        transition: opacity 1.2s cubic-bezier(.45,0,.25,1) 1.2s, visibility 0s linear 2.6s; }
+  .ke svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+            transform-origin: 50% 50%; will-change: transform; }
+  .ke { will-change: transform, opacity; }
+  .ke.gone { visibility: hidden; transform: scale(16);
+            transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 4.6s; }
+  /* as we sink into the eye it goes pitch black */
+  .ke-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; }
+  .ke.gone .ke-dark { opacity: 1; transition: opacity 1.4s cubic-bezier(.4,0,.6,1) .7s; }
+  /* the heavy, blurred water layers bow out first, so the zoom stays fluid */
+  .ke.gone .ke-rays, .ke.gone .ke-caustic, .ke.gone .ke-glow, .ke.gone .ke-particles, .ke.gone .ke-water, .ke.gone .ke-haze, .ke.gone #snow { opacity: 0; transition: opacity .5s ease; animation-play-state: paused; }
+  
+
+  /* dark studio around the eye: vignette so the edges of the skin fall into black */
+  .ke-vignette { position: absolute; inset: 0; pointer-events: none;
+                 background: radial-gradient(ellipse 62% 70% at 50% 50%, rgba(0,0,0,0) 40%, rgba(2,1,4,.75) 75%, #020103 100%); }
+  /* the eye's own light on the skin: a slow violet glow that breathes */
+  .ke-glow { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+             background: radial-gradient(ellipse 34% 30% at 50% 50%, rgba(132,86,188,.22) 0%, rgba(83,49,123,.08) 50%, rgba(0,0,0,0) 100%);
+             animation: ke-breathe 7s ease-in-out infinite; transition: opacity 2s ease, transform 3s ease; }
+  .ke:hover .ke-glow { opacity: 1.6; transform: scale(1.15); }
+  @keyframes ke-breathe { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
+
+
+  /* ---------- underwater: we float in dark water with him ---------- */
+  /* the whole scene drifts gently, as if the current moves us both */
+  .ke svg { animation: ke-drift 14s ease-in-out infinite; }
+  .ke-glow { opacity: .55; }
+  @keyframes ke-drift { 0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1.02); }
+                        33% { transform: translate(-10px, 7px) rotate(-.35deg) scale(1.025); }
+                        66% { transform: translate(8px, -5px) rotate(.3deg) scale(1.02); } }
+  /* deep water colour: lighter, bluer near the surface above, black below */
+  .ke-water { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+              background: linear-gradient(180deg, rgba(70,120,170,.3) 0%, rgba(40,60,120,.18) 35%, rgba(10,10,40,.1) 70%, rgba(0,0,0,.3) 100%); }
+  .ke-haze { position: absolute; inset: 0; pointer-events: none;
+             background: linear-gradient(180deg, rgba(40,70,110,.08) 0%, rgba(20,30,70,.03) 45%, rgba(0,0,0,0) 70%); }
+  /* light from the surface, shimmering on everything (caustics), two layers moving against each other */
+  .ke-caustic { position: absolute; inset: -10%; pointer-events: none; mix-blend-mode: screen; opacity: .09;
+                background-size: 900px 560px; filter: blur(1.5px);
+                -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%);
+                        mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%); }
+  .ke-caustic.a { animation: ke-caus-a 26s linear infinite; }
+  .ke-caustic.b { animation: ke-caus-b 34s linear infinite; opacity: .06; background-size: 1200px 760px; }
+  @keyframes ke-caus-a { to { background-position: 900px 560px; } }
+  @keyframes ke-caus-b { to { background-position: -1200px 760px; } }
+  /* shafts of light coming down through the water, slowly swaying */
+  .ke-rays { position: absolute; left: -20%; right: -20%; top: -30%; height: 110%; pointer-events: none;
+             mix-blend-mode: screen; opacity: .3; filter: blur(22px); transform-origin: 50% 0;
+             background: repeating-linear-gradient(100deg, rgba(150,180,255,0) 0px, rgba(150,180,255,0) 70px,
+                         rgba(160,190,255,.09) 110px, rgba(150,180,255,0) 170px, rgba(150,180,255,0) 260px,
+                         rgba(180,160,255,.06) 300px, rgba(150,180,255,0) 360px);
+             -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.4) 45%, transparent 80%);
+                     mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.4) 45%, transparent 80%);
+             animation: ke-rays 18s ease-in-out infinite; }
+  @keyframes ke-rays { 0%, 100% { transform: skewX(-6deg) translateX(0); opacity: .22; }
+                       50% { transform: skewX(5deg) translateX(40px); opacity: .34; } }
+  /* marine snow and bubbles, drawn on a canvas */
+  .ke-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .ke-title { position: absolute; top: 26px; left: 0; right: 0; text-align: center; pointer-events: none;
+              font-size: 13px; letter-spacing: .5em; font-weight: 600; color: #e9e6ef; }
+  .ke-title span { color: #8d7aa8; font-weight: 500; }
+  .ke-hint { position: absolute; bottom: 34px; left: 0; right: 0; text-align: center; pointer-events: none;
+             font-size: 11px; letter-spacing: .32em; text-transform: uppercase; color: #6f6482;
+             animation: ke-hint 4s ease-in-out infinite; }
+  @keyframes ke-hint { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
+  .ke.gone .ke-title, .ke.gone .ke-hint { opacity: 0; transition: opacity .5s ease; }
+
+  /* ---------- the reader: the thesis page by page, scrolled like a PDF ---------- */
+  /* entering, like Baldwin's map: we fly into the eye, and the thesis is inside it, small at first,
+     unfolding to full size as the eye fades */
+  /* the eye does not fade: we keep flying into it, and the thesis opens up inside it, over the eye */
+  /* ...then, out of the dark, the thesis rolls in from the bottom */
+  .reader { transform: translateY(100%); will-change: transform; z-index: 20; pointer-events: none;
+            transition: transform 1.6s cubic-bezier(.2,.8,.2,1) 2.8s; }
+  body.in .reader { transform: none; pointer-events: auto; will-change: auto; }
+  .reader { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth;
+            background: radial-gradient(circle, #151515 1px, transparent 1.3px) 12px 12px / 24px 24px, #050505; }
+  .reader::-webkit-scrollbar { width: 10px; }
+  .reader::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 6px; border: 2px solid #050505; }
+  /* top bar in Baldwin's manner: frosted dark glass, spaced title in the middle */
+  .bar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; height: 56px; display: flex; align-items: center;
+         justify-content: space-between; padding: 0 18px; box-sizing: border-box;
+         background: rgba(16,16,16,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .bar-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: .5em;
+               font-weight: 600; white-space: nowrap; }
+  .bar-title span { color: #8d7aa8; font-weight: 500; }
+  .btn { height: 32px; min-width: 32px; padding: 0 12px; border: none; border-radius: 8px; cursor: pointer;
+         background: rgba(255,255,255,.06); color: #e9e6ef; font: 500 12px 'Hanken Grotesk', Arial, sans-serif;
+         letter-spacing: .04em; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+  .btn:hover { background: rgba(255,255,255,.12); }
+  .count { font-size: 12px; color: #8d7aa8; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+  .group { display: flex; align-items: center; gap: 8px; }
+  .pages { width: min(880px, 92vw); margin: 0 auto; padding: 84px 0 80px; display: flex; flex-direction: column; gap: 28px; }
+  .page { position: relative; width: 100%; aspect-ratio: 1489 / 2105; background: #fff; border-radius: 3px;
+          box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04); overflow: hidden;
+          opacity: 0; transform: translateY(18px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .page.in { opacity: 1; transform: none; }
+  .page img { width: 100%; height: 100%; display: block; }
+  .page a { position: absolute; display: block; border-radius: 2px; }
+  .page a:hover { background: rgba(107,63,160,.12); }
+
+  /* ---------- hotspots on the pages: a soft violet pulse marks something to explore ---------- */
+  .hot { position: absolute; z-index: 3; border-radius: 4px; cursor: pointer;
+         transition: background .3s ease, box-shadow .3s ease; }
+  .hot:hover, .hot.on { background: rgba(132,86,188,.07); box-shadow: 0 0 18px 2px rgba(132,86,188,.22); }
+    /* the pop-up: Baldwin's dark glass, rising in with a little spring */
+  .pop { position: fixed; z-index: 40; width: 400px; padding: 16px 18px 14px; border-radius: 10px; box-sizing: border-box;
+         color: #111; font: 12px 'Hanken Grotesk', Arial, sans-serif;
+         background: linear-gradient(160deg, rgba(255,255,255,.82), rgba(250,247,255,.62));
+         backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+         border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 50px rgba(34,20,50,.18), 0 2px 8px rgba(34,20,50,.08), inset 0 1px 0 rgba(255,255,255,.9);
+         opacity: 0; transform: translateY(10px) scale(.96); pointer-events: none;
+         transition: opacity .35s ease, transform .55s cubic-bezier(.34,1.45,.5,1); }
+  .pop.on { opacity: 1; transform: none; pointer-events: auto; }
+  .pop h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #53317b; }
+  .pop .big { font-size: 22px; font-weight: 600; letter-spacing: .01em; color: #111; }
+  .pop .chg { font-size: 12px; margin-left: 8px; font-weight: 500; }
+  .pop .up { color: #15803d; } .pop .down { color: #c0392b; }
+  .pop .tabs { display: flex; gap: 4px; margin: 10px 0 6px; }
+  .pop .tabs button { border: none; background: rgba(34,20,50,.06); color: #52525b; border-radius: 999px; padding: 4px 9px;
+                      font: 500 11px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer; }
+  .pop .tabs button.sel { background: #6b3fa0; color: #fff; }
+  .pop svg { display: block; width: 100%; height: 170px; overflow: visible; margin-top: 22px; }
+  .pop .meta { display: flex; justify-content: space-between; margin-top: 8px; color: #71717a; font-size: 11px; }
+  .pop .src { margin-top: 8px; color: #a1a1aa; font-size: 10px; }
+
+
+  /* ---------- side panel: slides in from the right, Baldwin's small round x closes it ---------- */
+  .side { position: fixed; z-index: 45; top: 68px; right: 12px; bottom: 12px; width: min(460px, calc(100vw - 24px));
+          box-sizing: border-box; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+          color: #111; font: 12px 'Hanken Grotesk', Arial, sans-serif;
+          background: linear-gradient(160deg, rgba(255,255,255,.88), rgba(250,247,255,.72));
+          backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+          border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 60px rgba(34,20,50,.22), inset 0 1px 0 rgba(255,255,255,.9);
+          transform: translateX(calc(100% + 24px)); transition: transform .7s cubic-bezier(.16,1,.3,1); }
+  .side.on { transform: none; }
+  .side-x { position: absolute; z-index: 5; top: 10px; right: 10px; width: 16px; height: 16px; padding: 0; border: none;
+            border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+            background: rgba(34,20,50,.08); color: rgba(17,17,17,.55);
+            transition: transform .5s cubic-bezier(.16,1,.3,1), background .3s, color .3s; }
+  .side-x:hover { transform: scale(1.1); background: rgba(34,20,50,.15); color: #111; }
+  .side-x svg { width: 6px; height: 6px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+  .side-in { overflow-y: auto; padding: 22px 22px 18px; scrollbar-width: none; }
+  .side-in::-webkit-scrollbar { display: none; }
+  .side h4 { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #53317b; }
+  .side h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
+  /* the purple sub stays in view while the list scrolls under it; the strip it sits on is frosted glass too */
+  .art-wrap { position: sticky; top: -22px; z-index: 3; margin: 0 -22px; padding: 22px 22px 12px;
+              background: linear-gradient(180deg, rgba(250,248,253,.86) 70%, rgba(250,248,253,0));
+              backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .art { position: relative; background: #000; border-radius: 10px; overflow: hidden; }
+  .art img { display: block; width: 100%; }
+  .art .pin { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; border: none; padding: 0;
+              background: rgba(255,255,255,.9); color: #111; font: 700 10px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer;
+              box-shadow: 0 0 0 4px rgba(255,255,255,.18); transition: transform .3s cubic-bezier(.16,1,.3,1), background .3s, box-shadow .3s; }
+  .art .pin:hover, .art .pin.sel { transform: translate(-50%, -50%) scale(1.25); background: #8456bc; color: #fff; box-shadow: 0 0 0 6px rgba(132,86,188,.35); }
+  .tech { margin-top: 14px; display: grid; gap: 4px; }
+  .tech .row { border-radius: 8px; padding: 9px 10px; cursor: pointer; transition: background .25s; }
+  .tech .row:hover { background: rgba(107,63,160,.06); }
+  .tech .row.sel { background: rgba(107,63,160,.1); }
+  .tech .hd { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 10px; }
+  .tech .no { width: 20px; height: 20px; border-radius: 50%; background: rgba(34,20,50,.08); display: grid; place-items: center; font-weight: 700; font-size: 10px; }
+  .tech .row.sel .no { background: #6b3fa0; color: #fff; }
+  .tech .cat { color: #71717a; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+  .tech .nm { font-weight: 600; font-size: 13px; }
+  .tech .by { color: #6b3fa0; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .tech .tx { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.16,1,.3,1); }
+  .tech .tx > div { overflow: hidden; color: #3f3f46; line-height: 1.5; padding-left: 30px; }
+  .tech .row.sel .tx { grid-template-rows: 1fr; } .tech .row.sel .tx > div { padding-top: 6px; }
+  .side .src { margin-top: 12px; color: #a1a1aa; font-size: 10px; }
+  .hot.click { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="pop" id="pop"></div>
+<aside class="side" id="side" aria-label="UUV technologies">
+  <button class="side-x" aria-label="Close"><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+  <div class="side-in" id="sideIn"></div>
+</aside>
+
+<div class="reader" id="reader">
+  <div class="bar">
+    <div class="group">
+      <button class="btn" id="prev" aria-label="Previous page">&#8593;</button>
+      <button class="btn" id="next" aria-label="Next page">&#8595;</button>
+      <span class="count" id="count">1 / 9</span>
+    </div>
+    <div class="bar-title">KRAKEN&nbsp;&nbsp;<span>ROBOTICS</span></div>
+    <div class="group">
+      <a class="btn" href="Kraken_Robotics_Investment_Thesis.pdf" download>&#8595;&nbsp;PDF</a>
+    </div>
+  </div>
+  <div class="pages" id="pages"></div>
+</div>
+
+<div class="ke" id="ke" role="button" aria-label="Enter the thesis">
+  <svg id="eye" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <!-- the kraken's skin, drained toward black: only a hint of violet left; the eye keeps its colour -->
+      <filter id="skinDark" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values=".3"/>
+        <feComponentTransfer><feFuncR type="linear" slope=".62"/><feFuncG type="linear" slope=".62"/><feFuncB type="linear" slope=".66"/></feComponentTransfer>
+      </filter>
+      <pattern id="skin" patternUnits="userSpaceOnUse" x="-240" y="-150" width="2080" height="1300">
+        <image id="skinImg" width="2080" height="1300" preserveAspectRatio="none" filter="url(#skinDark)"/>
+      </pattern>
+      <clipPath id="aperture"><path id="apPath"/></clipPath>
+      <!-- the eyeball is wet and dark at the corners, where the lids shade it -->
+      <radialGradient id="ball" cx="50%" cy="50%" r="60%">
+        <stop offset="0" stop-color="#0e0e10"/><stop offset=".55" stop-color="#070708"/><stop offset="1" stop-color="#020202"/>
+      </radialGradient>
+      <radialGradient id="pupilGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#000" stop-opacity="1"/><stop offset=".7" stop-color="#000" stop-opacity="1"/>
+        <stop offset="1" stop-color="#000" stop-opacity="0"/>
+      </radialGradient>
+      <!-- shadow the lids throw onto the eye, along the opening -->
+      <filter id="lidShadow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+      <filter id="tiny" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.5"/></filter>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+      <filter id="softer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+      <linearGradient id="topShade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset=".18" stop-color="#030106" stop-opacity=".9"/><stop offset=".42" stop-color="#030106" stop-opacity=".25"/>
+        <stop offset=".55" stop-color="#030106" stop-opacity="0"/><stop offset=".8" stop-color="#030106" stop-opacity=".25"/>
+      </linearGradient>
+      <radialGradient id="lidShade" cx="50%" cy="50%" r="50%">
+        <stop offset=".45" stop-color="#000" stop-opacity=".0"/><stop offset=".62" stop-color="#000" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#000" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <!-- skin everywhere -->
+    <rect x="-240" y="-150" width="2080" height="1300" fill="url(#skin)"/>
+    <!-- a raised, darker ring of flesh around the socket -->
+    <ellipse cx="800" cy="500" rx="640" ry="390" fill="url(#lidShade)"/>
+
+    <!-- the eye, seen through the lids -->
+    <g clip-path="url(#aperture)">
+      <rect x="0" y="0" width="1600" height="1000" fill="url(#ball)"/>
+      <g id="iris">
+        <image id="irisImg" x="480" y="180" width="640" height="640"/>
+        <g id="pupil" transform="translate(800 500)">
+          <ellipse id="pupilHalo" rx="150" ry="52" fill="#07030c" opacity=".7" filter="url(#soft)"/>
+          <path id="pupilRect" fill="#010003"/>
+        </g>
+      </g>
+      <!-- the upper lid shades the top of the eye -->
+      <rect x="0" y="0" width="1600" height="1000" fill="url(#topShade)"/>
+      <!-- wet cornea: a broad sheen and the sharp reflection of a light above -->
+      <g id="gloss">
+        <ellipse cx="740" cy="360" rx="300" ry="110" fill="#fff" opacity=".05" filter="url(#softer)"/>
+        <path d="M640 330 q40 -40 110 -34 q-10 22 -28 30 q-40 -4 -82 4z" fill="#fff" opacity=".78" filter="url(#soft)"/>
+        <ellipse cx="702" cy="315" rx="36" ry="13" fill="#fff" opacity=".85" transform="rotate(-14 702 315)"/>
+        <ellipse cx="905" cy="610" rx="22" ry="8" fill="#d9c8ff" opacity=".22" filter="url(#soft)"/>
+      </g>
+      <!-- the lids' shadow and a dark rim where eye meets lid -->
+      <path id="apShadow" fill="none" stroke="#000" stroke-width="70" opacity=".85" filter="url(#lidShadow)"/>
+    </g>
+
+    <!-- the lids have thickness: a soft, wet, slightly lighter margin around the opening -->
+    <path id="lidFold" fill="none" stroke="#000" stroke-width="60" opacity=".45" filter="url(#softer)"/>
+    <path id="lidMargin" fill="none" stroke="#1c1722" stroke-width="22" opacity=".55" filter="url(#soft)"/>
+    <!-- the wet edge of the lids catches the light -->
+    <path id="rimHi"fill="none" stroke="#cdb7f0" stroke-width="3" opacity=".22" filter="url(#soft)"/>
+    <path id="rimDark" fill="none" stroke="#050208" stroke-width="5" opacity=".75" filter="url(#tiny)"/>
+    <!-- creases in the skin above and below the eye -->
+    <g fill="none" stroke="#000" stroke-linecap="round" opacity=".55" filter="url(#soft)">
+      <path id="crease1" stroke-width="14"/>
+      <path id="crease2" stroke-width="10"/>
+      <path id="crease3" stroke-width="12"/>
+    </g>
+    <g fill="none" stroke="#a48ccc" stroke-linecap="round" opacity=".08">
+      <path id="creaseHi1" stroke-width="5"/>
+      <path id="creaseHi3" stroke-width="4"/>
+    </g>
+  </svg>
+  <div class="ke-caustic a" id="causA"></div>
+  <div class="ke-caustic b" id="causB"></div>
+  <div class="ke-rays"></div>
+  <div class="ke-water"></div>
+  <div class="ke-haze"></div>
+  <canvas class="ke-particles" id="snow"></canvas>
+  <div class="ke-glow"></div>
+  <div class="ke-vignette"></div>
+  <div class="ke-dark"></div>
+  <div class="ke-title">KRAKEN&nbsp;&nbsp;<span>ROBOTICS</span></div>
+  <div class="ke-hint">Look closer</div>
+</div>
+
+<script>
+(function () {
+  const W = 1600, H = 1000, CX = 800, CY = 500;
+  const HALF_W = 520;            // half the width of the eye opening
+  const OPEN_UP = 250, OPEN_DOWN = 215;  // how far the upper and lower lids open at the centre
+  const $ = id => document.getElementById(id);
+
+  // ---------- skin: rendered once to a picture, so moving the lids costs nothing ----------
+  // Fractal noise lit from above gives wet, bumpy flesh; a second, finer noise adds the dark speckles
+  // (chromatophores) that cephalopod skin is covered in.
+  const skinSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="2080" height="1300">
+    <filter id="f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <!-- large soft folds of flesh -->
+      <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.006" numOctaves="4" seed="11" result="n"/>
+      <feDiffuseLighting in="n" surfaceScale="7" lighting-color="#ffffff" result="l">
+        <feDistantLight azimuth="255" elevation="52"/>
+      </feDiffuseLighting>
+      <!-- small rounded bumps (papillae) over them -->
+      <feTurbulence type="fractalNoise" baseFrequency="0.024" numOctaves="3" seed="3" result="b"/>
+      <feDiffuseLighting in="b" surfaceScale="3.5" lighting-color="#ffffff" result="bl">
+        <feDistantLight azimuth="255" elevation="62"/>
+      </feDiffuseLighting>
+      <feBlend in="l" in2="bl" mode="multiply" result="shade"/>
+      <!-- deep plum flesh -->
+      <feColorMatrix in="shade" type="matrix" result="c"
+        values="0.26 0 0 0 0.004  0.14 0 0 0 0.0  0.30 0 0 0 0.012  0 0 0 0 1"/>
+      <!-- patches of colour: some redder, some bluer -->
+      <feTurbulence type="fractalNoise" baseFrequency="0.0025" numOctaves="2" seed="21" result="hue"/>
+      <feColorMatrix in="hue" type="matrix" result="tint"
+        values="0 0 0 0 0.16  0 0 0 0 0.03  0 0 0 0 0.10  1.6 0 0 0 -0.62"/>
+      <feComposite in="tint" in2="c" operator="arithmetic" k1="0" k2=".55" k3="1" k4="0" result="ct"/>
+      <!-- dark soft speckles (chromatophores) -->
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="4" result="s"/>
+      <feColorMatrix in="s" type="matrix" result="sp"
+        values="0 0 0 0 0.05  0 0 0 0 0.02  0 0 0 0 0.06  0 0 -3.2 0 1.45"/>
+      <feGaussianBlur in="sp" stdDeviation="3" result="spots"/>
+      <feComposite in="spots" in2="ct" operator="over" result="sk"/>
+      <!-- wet sheen on the bumps -->
+      <feSpecularLighting in="b" surfaceScale="2.2" specularConstant=".55" specularExponent="22" lighting-color="#cdb8f5" result="spec">
+        <feDistantLight azimuth="255" elevation="58"/>
+      </feSpecularLighting>
+      <feComposite in="spec" in2="sk" operator="arithmetic" k1="0" k2=".10" k3="1" k4="0"/>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#f)"/></svg>`;
+  rasterise(skinSvg, 2080, 1300, url => $("skinImg").setAttribute("href", url));
+
+  function rasterise(svg, w, h, done) {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      done(c.toDataURL("image/jpeg", 0.9));
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  // ---------- iris: painted once on a canvas (violet fibres, a gold ring round the pupil) ----------
+  (function paintIris() {
+    const S = 640, R = S / 2, c = document.createElement("canvas"); c.width = c.height = S;
+    const g = c.getContext("2d"), rnd = mulberry(7);
+    g.translate(R, R);
+    let grad = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    grad.addColorStop(0.00, "#140a1f"); grad.addColorStop(0.16, "#3a2257");
+    grad.addColorStop(0.34, "#6b3fa0"); grad.addColorStop(0.62, "#53317b");
+    grad.addColorStop(0.86, "#2a1840"); grad.addColorStop(0.97, "#0a0610"); grad.addColorStop(1, "rgba(5,3,8,0)");
+    g.fillStyle = grad; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    // radial fibres, wavy, light and dark
+    for (let i = 0; i < 1400; i++) {
+      const a = rnd() * Math.PI * 2, r0 = R * (0.14 + rnd() * 0.25), r1 = R * (0.55 + rnd() * 0.38);
+      const light = rnd() < 0.6, wob = (rnd() - 0.5) * 0.12;
+      g.strokeStyle = light ? `hsla(${265 + rnd() * 25},${45 + rnd() * 30}%,${55 + rnd() * 25}%,${0.04 + rnd() * 0.16})`
+                            : `rgba(8,3,14,${0.08 + rnd() * 0.22})`;
+      g.lineWidth = 0.6 + rnd() * 2.2;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      const am = a + wob, rm = (r0 + r1) / 2;
+      g.quadraticCurveTo(Math.cos(am) * rm, Math.sin(am) * rm, Math.cos(a - wob) * r1, Math.sin(a - wob) * r1);
+      g.stroke();
+    }
+    // dark crypts in the iris
+    for (let i = 0; i < 70; i++) {
+      const a = rnd() * 7, r = R * (0.3 + rnd() * 0.5), s = 6 + rnd() * 18;
+      g.fillStyle = `rgba(6,2,12,${0.15 + rnd() * 0.25})`;
+      g.beginPath(); g.ellipse(Math.cos(a) * r, Math.sin(a) * r, s, s * 0.45, a, 0, 7); g.fill();
+    }
+    // gold collarette: a jagged warm ring around the pupil, like the eye of an octopus
+    for (let i = 0; i < 900; i++) {
+      const a = rnd() * Math.PI * 2, r0 = R * (0.2 + rnd() * 0.05), r1 = r0 + R * (0.05 + rnd() * 0.14);
+      g.strokeStyle = `hsla(${36 + rnd() * 14},${60 + rnd() * 25}%,${48 + rnd() * 20}%,${0.05 + rnd() * 0.2})`;
+      g.lineWidth = 0.6 + rnd() * 1.6;
+      g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke();
+    }
+    // dark limbal ring at the edge
+    grad = g.createRadialGradient(0, 0, R * 0.82, 0, 0, R);
+    grad.addColorStop(0, "rgba(4,2,8,0)"); grad.addColorStop(0.55, "rgba(4,2,8,.75)"); grad.addColorStop(1, "rgba(4,2,8,0)");
+    g.fillStyle = grad; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    $("irisImg").setAttribute("href", c.toDataURL("image/png"));
+  })();
+
+  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+
+  // ---------- water ----------
+  // caustics: thin bright veins of light, like the sun through waves, rendered once and slid around
+  const causSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560">
+    <filter id="c" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="turbulence" baseFrequency="0.011 0.016" numOctaves="2" seed="5" stitchTiles="stitch" result="t"/>
+      <feColorMatrix in="t" type="matrix"
+        values="0 0 0 0 .72  0 0 0 0 .82  0 0 0 0 1  -9 0 0 0 1.15"/>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#c)"/></svg>`;
+  rasterisePng(causSvg, 900, 560, url => {
+    $("causA").style.backgroundImage = `url(${url})`; $("causB").style.backgroundImage = `url(${url})`;
+  });
+  function rasterisePng(svg, w, h, done) {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h); done(c.toDataURL("image/png")); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  // marine snow drifting in the current, some specks close and out of focus; now and then a few
+  // bubbles rise past
+  (function snow() {
+    const cv = $("snow"), g = cv.getContext("2d");
+    let w, h, dpr;
+    function size() { dpr = Math.min(2, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+      cv.width = w * dpr; cv.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size(); addEventListener("resize", size);
+    const rnd = Math.random, specks = [], bubbles = [];
+    for (let i = 0; i < 100; i++) specks.push(newSpeck(true));
+    function newSpeck(anywhere) {
+      const z = rnd();                              // 0 far, 1 near
+      return { x: rnd() * w, y: anywhere ? rnd() * h : -10, z,
+               r: 0.4 + z * z * 2.4, vx: 3 + rnd() * 6, vy: 2 + z * 8 + rnd() * 3,
+               ph: rnd() * 6.28, a: 0.08 + rnd() * 0.25 };
+    }
+    function newBubble() {
+      const x = w * (0.1 + rnd() * 0.8);
+      for (let i = 0; i < 4 + rnd() * 6; i++)
+        bubbles.push({ x: x + (rnd() - 0.5) * 30, y: h + 10 + i * (18 + rnd() * 26), r: 1.5 + rnd() * 4,
+                       vy: 40 + rnd() * 30, ph: rnd() * 6.28 });
+    }
+    setInterval(() => { if (rnd() < 0.3) newBubble(); }, 6000);
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      g.clearRect(0, 0, w, h);
+      for (const s of specks) {
+        s.ph += dt * 0.7;
+        s.x += (s.vx + Math.sin(s.ph) * 6) * dt; s.y += (s.vy * 0.35 + Math.cos(s.ph * 0.8) * 3) * dt;
+        if (s.x > w + 10) s.x = -10; if (s.y > h + 10) Object.assign(s, newSpeck(false));
+        const blur = s.z > 0.75 ? 1 : 0;           // the nearest ones are out of focus
+        g.globalAlpha = s.a * (blur ? 0.35 : 1);
+        g.fillStyle = "#c9d6ff";
+        g.beginPath(); g.arc(s.x, s.y, s.r * (blur ? 2.2 : 1), 0, 6.283); g.fill();
+      }
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i]; b.ph += dt * 4;
+        b.y -= b.vy * dt; b.x += Math.sin(b.ph) * 0.6;
+        if (b.y < -20) { bubbles.splice(i, 1); continue; }
+        g.globalAlpha = 0.3; g.strokeStyle = "#cfe0ff"; g.lineWidth = 1;
+        g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.283); g.stroke();
+        g.globalAlpha = 0.4; g.fillStyle = "#fff";
+        g.beginPath(); g.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.28, 0, 6.283); g.fill();
+      }
+      g.globalAlpha = 1;
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  // ---------- the lids: an almond opening, from fully open (1) to shut (0) ----------
+  function lidPaths(open) {
+    const L = CX - HALF_W, R = CX + HALF_W;
+    const up = CY - OPEN_UP * open * 1.33, dn = CY + OPEN_DOWN * open * 1.33 * 0.9;
+    const shut = CY + 18 * (1 - open);            // the lids meet a little below the middle
+    const ly = CY + 20, ry = CY - 8;              // the corners: inner one a little lower
+    const upper = `M${L},${ly} C${L + 170},${up - 30 + (shut - CY) * (1 - open)} ${R - 200},${up - 10} ${R},${ry}`;
+    const lower = `M${R},${ry} C${R - 190},${dn + 10} ${L + 160},${dn + 6} ${L},${ly}`;
+    return { upper, lower, ap: upper + " " + lower.replace(/^M[^C]+/, "") + " Z" };
+  }
+  function drawLids(open) {
+    const p = lidPaths(Math.max(open, 0.002));
+    $("apPath").setAttribute("d", p.ap);
+    $("apShadow").setAttribute("d", p.ap);
+    $("rimDark").setAttribute("d", p.ap);
+    $("lidMargin").setAttribute("d", p.ap);
+    $("lidFold").setAttribute("d", p.ap); $("lidFold").setAttribute("transform", "translate(0 -4) scale(1.0)");
+    // highlight sits just outside the upper lid's edge
+    $("rimHi").setAttribute("d", p.upper);
+    $("rimHi").setAttribute("transform", "translate(0 -9)");
+    const o = Math.max(open, 0.15);
+    $("crease1").setAttribute("d", `M${CX - 470},${CY - 70 - 120 * o} C${CX - 250},${CY - 330 * o - 70} ${CX + 260},${CY - 340 * o - 60} ${CX + 490},${CY - 90 - 110 * o}`);
+    $("creaseHi1").setAttribute("d", `M${CX - 440},${CY - 82 - 120 * o} C${CX - 240},${CY - 340 * o - 80} ${CX + 250},${CY - 350 * o - 70} ${CX + 460},${CY - 100 - 110 * o}`);
+    $("crease2").setAttribute("d", `M${CX - 360},${CY - 170 - 150 * o} C${CX - 150},${CY - 380 * o - 120} ${CX + 200},${CY - 390 * o - 110} ${CX + 380},${CY - 180 - 140 * o}`);
+    $("crease3").setAttribute("d", `M${CX - 430},${CY + 110 + 90 * o} C${CX - 200},${CY + 300 * o + 60} ${CX + 220},${CY + 290 * o + 60} ${CX + 450},${CY + 90 + 90 * o}`);
+    $("creaseHi3").setAttribute("d", `M${CX - 410},${CY + 122 + 90 * o} C${CX - 190},${CY + 312 * o + 70} ${CX + 210},${CY + 302 * o + 70} ${CX + 430},${CY + 102 + 90 * o}`);
+  }
+
+  // ---------- life: blinking, looking at the cursor, the pupil widening ----------
+  let open = 0, openTarget = 1, blinkT = null;
+  let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 }, lastMove = 0;
+  let dilate = 1, dilateTarget = 1, hovering = false, entering = false;
+  const iris = $("iris"), pupilRect = $("pupilRect"), gloss = $("gloss"), svg = $("eye");
+
+  function blink(double) {
+    if (entering) return;
+    const t0 = performance.now();
+    blinkT = { t0, double };
+  }
+  function blinkCurve(t) {               // ms since the blink started -> openness
+    const close = 420, hold = 220, reopen = 900;
+    if (t < close) return 1 - easeIn(t / close);
+    if (t < close + hold) return 0;
+    if (t < close + hold + reopen) return easeOut((t - close - hold) / reopen);
+    return 1;
+  }
+  const easeIn = x => x * x * (3 - 2 * x), easeOut = x => x * x * (3 - 2 * x);
+  (function schedule() {
+    setTimeout(() => { blink(Math.random() < 0.12); schedule(); }, 5500 + Math.random() * 6000);
+  })();
+
+  // the cursor in eye coordinates; the eye follows it, within what an eye can turn
+  window.addEventListener("pointermove", e => {
+    if (entering) return;
+    const r = svg.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+    lookTarget.x = Math.max(-1, Math.min(1, nx * 2.2)) * 70;
+    lookTarget.y = Math.max(-1, Math.min(1, ny * 2.2)) * 38;
+    lastMove = performance.now();
+  });
+  // left alone, it looks around by itself now and then
+  setInterval(() => {
+    if (performance.now() - lastMove > 3000 && !entering) {
+      lookTarget.x = (Math.random() - 0.5) * 120; lookTarget.y = (Math.random() - 0.5) * 50;
+    }
+  }, 2200);
+
+  const ke = $("ke");
+  // the pupil opens when you come close, and breathes a little on its own
+  ke.addEventListener("pointerenter", () => hovering = true);
+  ke.addEventListener("pointerleave", () => hovering = false);
+  // enter: the eye opens wide, the pupil swallows everything and we fall into it
+  ke.addEventListener("click", () => {
+    if (entering) return;
+    // enter: the kraken rolls its eye back. The iris turns up under the upper lid, leaving the dark
+    // eyeball, the lids droop a little, and the scene fades into the thesis
+    entering = true; dilateTarget = 0.8; openTarget = 0.82;
+    lookTarget = { x: 30, y: -440 };
+    ke.classList.add("gone"); document.body.classList.add("in");
+  });
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(50, now - last); last = now;
+    // openness: the eye opens slowly at first load, then blinks follow the blink curve
+    open += (openTarget - open) * (1 - Math.pow(0.0025, dt / 1000));
+    let o = open;
+    if (blinkT) {
+      const t = now - blinkT.t0;
+      o = Math.min(o, blinkCurve(t));
+      if (blinkT.double && t > 1700) o = Math.min(o, blinkCurve(t - 1700));
+      if (t > (blinkT.double ? 3300 : 1600)) blinkT = null;
+    }
+    drawLids(o);
+    // eye movement: quick, like a saccade, then settles
+    const k = 1 - Math.pow(entering ? 0.2 : 0.0004, dt / 1000);
+    look.x += (lookTarget.x - look.x) * k; look.y += (lookTarget.y - look.y) * k;
+    iris.setAttribute("transform", `translate(${look.x} ${look.y})`);
+    gloss.setAttribute("transform", `translate(${-look.x * 0.12} ${-look.y * 0.12})`);
+    // pupil: a horizontal slit that widens on hover and breathes slowly
+    const breathe = 1 + 0.08 * Math.sin(now / 1400);
+    const want = entering ? dilateTarget : (hovering ? 1.9 : 1) * breathe;
+    dilate += (want - dilate) * (1 - Math.pow(entering ? 0.02 : 0.08, dt / 1000));
+    // an octopus pupil: a horizontal bar with rounded ends, its top edge slightly dipped in the middle
+    const h = 64 * dilate, w = 250 * (1 + (dilate - 1) * 0.3), hw = w / 2, hh = h / 2, r = Math.min(hh, hw);
+    pupilRect.setAttribute("d",
+      `M${-hw + r},${-hh} Q0,${-hh + h * 0.14} ${hw - r},${-hh} A${r},${r} 0 0 1 ${hw - r},${hh}` +
+      ` Q0,${hh + h * 0.06} ${-hw + r},${hh} A${r},${r} 0 0 1 ${-hw + r},${-hh} Z`);
+    $("pupilHalo").setAttribute("rx", hw + 16); $("pupilHalo").setAttribute("ry", hh + 12);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>
+// the reader: one picture per page, with the PDF's links laid over it as clickable areas
+(async function () {
+  const N = 9, box = document.getElementById("pages"), reader = document.getElementById("reader");
+  let links = [];
+  try { links = await (await fetch("pages/links.json")).json(); } catch (e) {}
+  const pages = [];
+  for (let i = 1; i <= N; i++) {
+    const pg = document.createElement("div"); pg.className = "page"; pg.id = "p" + i;
+    const img = new Image(); img.src = `pages/p${i}.webp`; img.alt = `Page ${i}`; img.loading = i <= 2 ? "eager" : "lazy";
+    pg.appendChild(img);
+    for (const l of links[i - 1] || []) {
+      const a = document.createElement("a");
+      Object.assign(a.style, { left: l.x * 100 + "%", top: l.y * 100 + "%", width: l.w * 100 + "%", height: l.h * 100 + "%" });
+      if (l.uri) { a.href = l.uri; a.target = "_blank"; a.rel = "noopener"; }
+      else { a.href = "#p" + l.page; a.addEventListener("click", e => { e.preventDefault(); go(l.page, l.ty); }); }
+      pg.appendChild(a);
+    }
+    box.appendChild(pg); pages.push(pg);
+  }
+  // pages rise in as they come into view; the counter follows the page in the middle of the screen
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add("in")), { root: reader, threshold: 0.08 });
+  pages.forEach(p => io.observe(p));
+  let cur = 1;
+  function current() {
+    const mid = reader.scrollTop + reader.clientHeight * 0.45;
+    let c = 1; pages.forEach((p, i) => { if (p.offsetTop <= mid) c = i + 1; });
+    if (c !== cur) { cur = c; } document.getElementById("count").textContent = `${cur} / ${N}`;
+  }
+  reader.addEventListener("scroll", current, { passive: true }); current();
+  function go(n, ty) {
+    n = Math.max(1, Math.min(N, n)); const p = pages[n - 1];
+    reader.scrollTo({ top: p.offsetTop - 72 + (ty ? ty * p.offsetHeight - 40 : 0), behavior: "smooth" });
+  }
+  document.getElementById("prev").onclick = () => go(cur - 1);
+  document.getElementById("next").onclick = () => go(cur + 1);
+  addEventListener("keydown", e => {
+    if (document.getElementById("ke").classList.contains("gone")) {
+      if (e.key === "PageDown" || e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
+      if (e.key === "PageUp" || e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }
+    }
+  });
+})();
+</script>
+
+<script>
+// ---------- pop-ups: hover a marked spot on a page to see more ----------
+(function () {
+  const pop = document.getElementById("pop");
+  let hideT = null, owner = null;
+  const HOT = [
+    // page 1: price, price target and upside all open the share price chart
+    { page: 1, x: .355, y: .207, w: .4275, h: .061, render: priceChart },
+    // page 2, introduction: each product named in the text shows the product
+    { page: 2, x: .2809, y: .1351, w: .0498, h: .017, panel: openUUV },
+    // page 7: the 15x multiple, in the text and in the table, shows what the banks expect
+    { page: 7, x: .5308, y: .2779, w: .0748, h: .0172, render: banks },
+    { page: 7, x: .1009, y: .4806, w: .785, h: .0166, render: banks }
+  ];
+  // wait for the reader to build its pages, then lay the hotspots on them
+  const wait = setInterval(() => {
+    if (!document.getElementById("p1")) return; clearInterval(wait);
+    for (const h of HOT) {
+      const el = document.createElement("div"); el.className = "hot" + (h.panel ? " click" : "");
+      Object.assign(el.style, { left: h.x * 100 + "%", top: h.y * 100 + "%", width: h.w * 100 + "%", height: h.h * 100 + "%" });
+      document.getElementById("p" + h.page).appendChild(el);
+      if (h.panel) { el.addEventListener("click", () => h.panel()); continue; }   // opens a side panel instead of a pop-up
+      el.addEventListener("pointerenter", () => show(h, el));
+      el.addEventListener("pointerleave", () => hideSoon());
+      el.addEventListener("click", () => show(h, el));
+    }
+  }, 100);
+  pop.addEventListener("pointerenter", () => clearTimeout(hideT));
+  pop.addEventListener("pointerleave", () => hideSoon());
+  document.getElementById("reader").addEventListener("scroll", () => hide(), { passive: true });
+  function show(h, el) {
+    clearTimeout(hideT);
+    if (owner !== el) {
+      const same = owner && owner._render === h.render && pop.classList.contains("on");
+      owner && owner.classList.remove("on"); owner = el; el._render = h.render; el.classList.add("on");
+      if (!same) h.render(pop);
+    }
+    place(el); pop.classList.add("on");
+  }
+  function place(el) {
+    const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 12;
+    if (y + ph > innerHeight - 10) y = r.top - ph - 12;
+    x = Math.max(10, Math.min(innerWidth - pw - 10, x));
+    pop.style.left = x + "px"; pop.style.top = Math.max(66, y) + "px";
+  }
+  function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 220); }
+  function hide() { pop.classList.remove("on"); owner && owner.classList.remove("on"); owner = null; }
+
+  // ---------- side panel: the technologies inside a UUV that Kraken now supplies ----------
+  const TECH = [
+    { cat: "Side scanning sonar", nm: "Kraken SAS", by: "Kraken", x: .60, y: .50,
+      tx: "Synthetic aperture sonar that maps the seabed in very fine detail, about 3 x 3 cm, and keeps that detail across its whole range. Used to find mines, wrecks and damage to pipelines and cables." },
+    { cat: "Side scanning sonar", nm: "Solstice multi-aperture sonar", by: "Forcys", x: .36, y: .55,
+      tx: "A smaller, lower-cost side scan sonar for small UUVs, giving a wide view of the seabed on both sides of the vehicle." },
+    { cat: "Optical imaging", nm: "Cameras and laser scanners", by: "Voyis", x: .23, y: .64,
+      tx: "High-resolution underwater cameras and laser scanners that turn what the vehicle sees into sharp photos and 3D models of objects on the seabed." },
+    { cat: "Optical communications", nm: "BlueComm", by: "Sonardyne", x: .35, y: .70,
+      tx: "Sends data through the water with light instead of sound. Much faster than acoustic links, but only over short distances." },
+    { cat: "Forward looking sonar", nm: "Vigilant FLS", by: "Forcys", x: .07, y: .87,
+      tx: "Looks ahead of the vehicle so it can spot and steer around obstacles." },
+    { cat: "Battery systems", nm: "SeaPower batteries", by: "Kraken", x: .66, y: .29,
+      tx: "Pressure-tolerant subsea batteries that sit directly in the water, so they need no heavy pressure housing. Packs scale up to 1 MWh." },
+    { cat: "Acoustic communications", nm: "AvTrak 6", by: "Sonardyne", x: .775, y: .11,
+      tx: "Lets a ship track the vehicle and talk to it with sound, the only way to reach it over long distances underwater." },
+    { cat: "Navigation", nm: "SPRINT-Nav", by: "Sonardyne", x: .83, y: .245,
+      tx: "Tells the vehicle where it is when GPS cannot reach it, by combining motion sensors with a measure of its speed over the seabed." },
+    { cat: "Navigation", nm: "Syrinx DVL", by: "Sonardyne", x: .25, y: .86,
+      tx: "A Doppler velocity log: measures the vehicle's speed over the seabed with sound, a key input for navigation." },
+    { cat: "Data and software", nm: "NaviSuite", by: "EIVA", x: .83, y: .69,
+      tx: "Software that collects, processes and models the survey data, on board the vehicle or afterwards." }
+  ];
+  const side = document.getElementById("side"), sideIn = document.getElementById("sideIn");
+  side.querySelector(".side-x").onclick = () => side.classList.remove("on");
+  addEventListener("keydown", e => { if (e.key === "Escape") side.classList.remove("on"); });
+  function openUUV() {
+    hide();
+    sideIn.innerHTML = `<h4>UUV technologies</h4><h2>What Kraken supplies inside a UUV</h2>
+      <div class="art-wrap"><div class="art"><img src="img/uuv.webp" alt="Cutaway of a UUV with Kraken and Covelya technologies">
+        ${TECH.map((t, i) => `<button class="pin" data-i="${i}" style="left:${t.x * 100}%;top:${t.y * 100}%">${i + 1}</button>`).join("")}</div></div>
+      <div class="tech">${TECH.map((t, i) => `<div class="row" data-i="${i}">
+        <div class="hd"><span class="no">${i + 1}</span><span><div class="cat">${t.cat}</div><div class="nm">${t.nm}</div></span><span class="by">${t.by}</span></div>
+        <div class="tx"><div>${t.tx}</div></div></div>`).join("")}</div>
+      <div class="src">Graphic: Kraken Robotics. Positions on the graphic are approximate. Forcys, Voyis, Sonardyne and EIVA came with Covelya.</div>`;
+    const pick = i => {
+      sideIn.querySelectorAll("[data-i]").forEach(n => n.classList.toggle("sel", n.dataset.i == i && !n._was));
+      const row = sideIn.querySelector(`.row[data-i="${i}"]`);
+      if (row.classList.contains("sel")) row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+    sideIn.querySelectorAll(".row, .pin").forEach(n => n.onclick = () => {
+      const i = n.dataset.i, open = sideIn.querySelector(`.row[data-i="${i}"]`).classList.contains("sel");
+      sideIn.querySelectorAll("[data-i]").forEach(m => m.classList.toggle("sel", !open && m.dataset.i == i));
+      if (!open) sideIn.querySelector(`.row[data-i="${i}"]`).scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    sideIn.querySelectorAll(".row").forEach(r => {
+      r.onmouseenter = () => sideIn.querySelector(`.pin[data-i="${r.dataset.i}"]`).style.background = "#b99fd9";
+      r.onmouseleave = () => sideIn.querySelector(`.pin[data-i="${r.dataset.i}"]`).style.background = "";
+    });
+    sideIn.scrollTop = 0;
+    requestAnimationFrame(() => side.classList.add("on"));
+  }
+
+  // ---------- the banks' price targets against mine ----------
+  const BANKS = [
+    { b: "ATB Cormark", r: "Hold", t: 2.50 },
+    { b: "Canaccord Genuity", r: "Buy", t: 4.50 },
+    { b: "RBC Capital Markets", r: "Buy", t: 5.00 },
+    { b: "Raymond James", r: "Buy", t: 5.50 },
+    { b: "Desjardins", r: "Buy", t: 8.00 }
+  ];
+  function banks(el) {
+    el.style.width = "400px";
+    const W = 364, L = 150, lo = 2, hi = 8.5, X = v => L + (v - lo) / (hi - lo) * (W - L - 8), rowH = 26, top = 22, H = top + BANKS.length * rowH + 30;
+    const MINE = 4.75, PRICE = 3.08, CONS = 5.00;
+    el.innerHTML = `<h4>What the banks expect</h4>
+      <div><span class="big">C$${CONS.toFixed(2)}</span><span class="chg" style="color:#71717a">average target of 7 analysts, vs my C$${MINE.toFixed(2)}</span></div>
+      <svg viewBox="0 0 ${W} ${H}" style="height:auto;margin-top:12px">
+        ${[2,4,6,8].map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${top - 6}" y2="${H - 22}" stroke="#221432" stroke-opacity=".06"/>
+          <text x="${X(v)}" y="${H - 8}" text-anchor="middle" font-size="9.5" fill="#71717a">C$${v}</text>`).join("")}
+        <line x1="${X(PRICE)}" x2="${X(PRICE)}" y1="${top - 10}" y2="${H - 22}" stroke="#111" stroke-width="1.2"/>
+        <text x="${X(PRICE)}" y="${top - 10}" text-anchor="middle" font-size="9.5" fill="#111" font-weight="600">Price</text>
+        <line x1="${X(MINE)}" x2="${X(MINE)}" y1="${top - 10}" y2="${H - 22}" stroke="#6b3fa0" stroke-width="1.6"/>
+        <text x="${X(MINE)}" y="${top - 10}" text-anchor="middle" font-size="9.5" fill="#6b3fa0" font-weight="700">Mine</text>
+        ${BANKS.map((k, i) => { const y = top + 10 + i * rowH, x = X(k.t), right = x > W * .62;
+          return `<line x1="${X(PRICE)}" x2="${x}" y1="${y}" y2="${y}" stroke="#b99fd9" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="${x}" cy="${y}" r="5" fill="${k.r === "Buy" ? "#8456bc" : "#fff"}" stroke="#6b3fa0" stroke-width="1.6"/>
+            <text x="0" y="${y + 3.5}" font-size="10.5" fill="#111"><tspan font-weight="600">${k.b}</tspan></text>
+            <text x="${L - 10}" y="${y + 3.5}" text-anchor="end" font-size="10" fill="#71717a">C$${k.t.toFixed(2)}</text>`; }).join("")}
+      </svg>
+      <div class="meta"><span>Filled dot: Buy. Open dot: Hold</span><span>4 of 5 rate it Buy</span></div>
+      <div class="src">Latest targets as of 25 Nov 2026. Sources: MarketBeat; StockAnalysis (7-analyst average)</div>`;
+  }
+
+  // ---------- the share price over time ----------
+  let hist = null;
+  fetch("data/png_history.json").then(r => r.json()).then(j => hist = j);
+  const RANGES = [["1M", 22], ["6M", 126], ["1Y", 252], ["2Y", 504], ["5Y", 99999]];
+  let range = "1Y";
+  function priceChart(el) {
+    el.style.width = "";
+    if (!hist) { el.innerHTML = "<h4>Kraken Robotics · TSXV: PNG</h4>Loading…"; setTimeout(() => owner && priceChart(el), 300); return; }
+    const n = RANGES.find(r => r[0] === range)[1], d = hist.d.slice(-n), c = hist.c.slice(-n);
+    const last = c[c.length - 1], first = c[0], ch = (last / first - 1) * 100;
+    const hi = Math.max(...c), lo = Math.min(...c), hiI = c.indexOf(hi);
+    const TARGET = 4.75, W = 364, H = 170, top = Math.max(hi, TARGET) * 1.06, bot = Math.min(lo, 0) ;
+    const X = i => i / (c.length - 1) * W, Y = v => H - (v - bot) / (top - bot) * H;
+    const line = c.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1)).join("");
+    const fmt = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    el.innerHTML = `
+      <h4>Kraken Robotics · TSXV: PNG</h4>
+      <div><span class="big">C$${last.toFixed(2)}</span><span class="chg ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "+" : ""}${ch.toFixed(1)}% over ${range}</span></div>
+      <div class="tabs">${RANGES.map(r => `<button class="${r[0] === range ? "sel" : ""}" data-r="${r[0]}">${r[0]}</button>`).join("")}</div>
+      <svg viewBox="0 0 ${W} ${H}">
+        <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8456bc" stop-opacity=".28"/><stop offset="1" stop-color="#8456bc" stop-opacity="0"/></linearGradient></defs>
+        <line x1="0" x2="${W}" y1="${Y(TARGET)}" y2="${Y(TARGET)}" stroke="#53317b" stroke-dasharray="4 4" stroke-width="1" opacity=".7"/>
+        <text x="${W}" y="${Y(TARGET) - 5}" text-anchor="end" fill="#53317b" font-size="10" font-weight="600">Price target C$4.75</text>
+        <path d="${line}L${W},${H}L0,${H}Z" fill="url(#pg)"/>
+        <path d="${line}" fill="none" stroke="#6b3fa0" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="${X(hiI)}" cy="${Y(hi)}" r="2.5" fill="#221432"/>
+        <text x="${Math.min(W - 4, Math.max(4, X(hiI)))}" y="${Y(hi) - 7}" text-anchor="${X(hiI) > W * .8 ? "end" : X(hiI) < W * .2 ? "start" : "middle"}" fill="#221432" font-size="10" font-weight="600">High C$${hi.toFixed(2)}</text>
+        <circle cx="${W}" cy="${Y(last)}" r="3.5" fill="#6b3fa0" stroke="#fff" stroke-width="1.5"/>
+        <g class="cross" style="display:none"><line y1="0" y2="${H}" stroke="#221432" stroke-opacity=".25"/>
+          <circle r="3" fill="#221432"/><text font-size="10" fill="#111" font-weight="600"></text></g>
+        <rect width="${W}" height="${H}" fill="transparent" class="hit"/>
+      </svg>
+      <div class="meta"><span>${fmt(d[0])}</span><span>Low C$${lo.toFixed(2)} · High C$${hi.toFixed(2)}</span><span>${fmt(d[d.length - 1])}</span></div>
+      <div class="src">Daily closes, C$. Source: Yahoo Finance (PNG.V), to ${fmt(hist.asOf)}</div>`;
+    el.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { range = b.dataset.r; priceChart(el); });
+    // hover the chart to read any day's close
+    const svg = el.querySelector("svg"), cross = el.querySelector(".cross"), t = cross.querySelector("text");
+    svg.querySelector(".hit").addEventListener("pointermove", e => {
+      const b = svg.getBoundingClientRect(), i = Math.round((e.clientX - b.left) / b.width * (c.length - 1));
+      if (i < 0 || i >= c.length) return;
+      const x = X(i), y = Y(c[i]); cross.style.display = "";
+      cross.querySelector("line").setAttribute("x1", x); cross.querySelector("line").setAttribute("x2", x);
+      cross.querySelector("circle").setAttribute("cx", x); cross.querySelector("circle").setAttribute("cy", y);
+      t.textContent = `${fmt(d[i])}  C$${c[i].toFixed(2)}`;
+      t.setAttribute("x", x > W * .6 ? x - 6 : x + 6); t.setAttribute("y", 12); t.setAttribute("text-anchor", x > W * .6 ? "end" : "start");
+    });
+    svg.querySelector(".hit").addEventListener("pointerleave", () => cross.style.display = "none");
+  }
+})();
+</script>
+</body>
+</html>
