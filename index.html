@@ -789,20 +789,17 @@ const V = 13;
     const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
     let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 12;
     if (y + ph > innerHeight - 10) y = r.top - ph - 12;
-    // map windows open beside the marker, so they never cover the other markers
+    // map windows: always in the same place, right under the map, so they never cover the points;
+    // hovering another point only swaps the article
     if (el._beside) {
-      y = Math.max(66, Math.min(innerHeight - ph - 10, r.top + r.height / 2 - ph / 2));
-      if (r.right + 16 + pw <= innerWidth - 10) x = r.right + 16;
-      else if (r.left - 16 - pw >= 10) x = r.left - 16 - pw;
-      else {
-        // no room beside it: go above or below all the markers of this map
-        const all = [...el.parentNode.querySelectorAll(".hot.beside")].map(n => n.getBoundingClientRect());
-        const top = Math.min(...all.map(b => b.top)), bot = Math.max(...all.map(b => b.bottom));
-        // above or below the markers if the window fits there; if not, keep it full size and centred
-        const below = innerHeight - 10 - (bot + 12), above = top - 12 - 66;
-        if (ph <= below) y = bot + 12; else if (ph <= above) y = top - ph - 12;
-        else y = 66 + Math.max(0, (innerHeight - 76 - ph) / 2);
+      const pg = el.parentNode.getBoundingClientRect(), view = pop.querySelector(".win-view");
+      x = pg.left + pg.width * 0.105; y = pg.top + pg.height * 0.425;
+      if (view) {
+        const fixed = pop.offsetHeight - view.offsetHeight;
+        view.style.height = Math.max(220, Math.min(760, innerHeight - 10 - y - fixed)) + "px";
       }
+      pop.style.left = Math.max(10, Math.min(innerWidth - pop.offsetWidth - 10, x)) + "px"; pop.style.top = y + "px";
+      return;
     }
     x = Math.max(10, Math.min(innerWidth - pw - 10, x));
     pop.style.left = x + "px"; pop.style.top = Math.max(66, y) + "px";
