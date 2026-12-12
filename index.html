@@ -132,6 +132,7 @@
   body.notes .note { opacity: 1; transform: none; pointer-events: auto; transition-delay: .25s; }
   .note h4 { margin: 0 0 6px; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: .8em; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #53317b; }
   .note p { margin: 0; }
+  .note a { color: #53317b; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .note::after { content: ""; position: absolute; top: 18px; width: 18px; height: 1px; background: rgba(185,159,217,.7); }
   .note.left::after { right: -19px; } .note.right::after { left: -19px; }
   .page a { position: absolute; display: block; border-radius: 2px; }
@@ -743,12 +744,15 @@ const V = 13;
     { page: 5, y: .4957, side: "right", title: "Offshore energy",
       text: "With the wars and rising interest rates, I doubted there would be much more offshore build-out. So I decided to say openly that this is Kraken's weaker market, instead of dressing it up." },
     { page: 8, y: .2968, side: "left", title: "Use of AI",
-      text: "I could have made the process more efficient. Next time I will gather information with custom sub-agents, because this time I trusted Claude's sub-agents a little too much. I also didn't use Gemini to read PDFs or search for sources, because I wanted this thesis to be as accurate as possible." }
+      text: "I could have made the process more efficient. Next time I will gather information with custom sub-agents, because this time I trusted Claude's sub-agents a little too much. I also didn't use Gemini to read PDFs or search for sources, because I wanted this thesis to be as accurate as possible." },
+    { page: 8, y: .72, side: "right", title: "Sources",
+      text: "", link: "https://drive.google.com/drive/folders/1iTD7A6T98-mnQ4Q25X2CVdCZZO3j1pW4?usp=sharing", label: "All source files (Google Drive) \u2197" }
   ];
   const btn = document.getElementById("notesBtn"), box = document.getElementById("pages");
   const els = NOTES.map(n => {
     const el = document.createElement("div"); el.className = "note " + n.side;
     el.innerHTML = `<h4></h4><p></p>`; el.querySelector("h4").textContent = n.title; el.querySelector("p").textContent = n.text;
+    if (n.link) { const a = document.createElement("a"); a.href = n.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = n.label; el.querySelector("p").appendChild(a); }
     box.appendChild(el); return el;
   });
   function lay() {
