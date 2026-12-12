@@ -16,6 +16,7 @@
   .ke svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
             transform-origin: 50% 50%; will-change: transform; }
   .ke { will-change: transform, opacity; }
+  .ke-gloss { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
   .ke.gone { visibility: hidden; transform: scale(7);
             transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 2.05s; }
   /* the blackout sits outside the zooming eye, so whatever the browser does with the huge scaled layer
@@ -251,15 +252,16 @@
         <stop offset="1" stop-color="#000" stop-opacity="0"/>
       </radialGradient>
     </defs>
-
     <!-- skin everywhere -->
     <rect x="-240" y="-150" width="2080" height="1300" fill="url(#skin)"/>
     <!-- a raised, darker ring of flesh around the socket -->
     <ellipse cx="800" cy="500" rx="640" ry="390" fill="url(#lidShade)"/>
-
-    <!-- the eye, seen through the lids -->
+    <g clip-path="url(#aperture)"><rect x="0" y="0" width="1600" height="1000" fill="url(#ball)"/></g>
+  </svg>
+  <!-- the eye is split into layers the GPU keeps apart: only the iris layer is redrawn as it moves,
+       the gloss slides as a finished picture, and the blurred lids are drawn once -->
+  <svg id="eyeIris" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <g clip-path="url(#aperture)">
-      <rect x="0" y="0" width="1600" height="1000" fill="url(#ball)"/>
       <g id="iris">
         <image id="irisImg" x="480" y="180" width="640" height="640"/>
         <g id="pupil" transform="translate(800 500)">
@@ -267,19 +269,15 @@
           <path id="pupilRect" fill="#010003"/>
         </g>
       </g>
+    </g>
+  </svg>
+  <svg id="eyeLids" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g clip-path="url(#aperture)">
       <!-- the upper lid shades the top of the eye -->
       <rect x="0" y="0" width="1600" height="1000" fill="url(#topShade)"/>
-      <!-- wet cornea: a broad sheen and the sharp reflection of a light above -->
-      <g id="gloss">
-        <ellipse cx="740" cy="360" rx="300" ry="110" fill="#fff" opacity=".05" filter="url(#softer)"/>
-        <path d="M640 330 q40 -40 110 -34 q-10 22 -28 30 q-40 -4 -82 4z" fill="#fff" opacity=".78" filter="url(#soft)"/>
-        <ellipse cx="702" cy="315" rx="36" ry="13" fill="#fff" opacity=".85" transform="rotate(-14 702 315)"/>
-        <ellipse cx="905" cy="610" rx="22" ry="8" fill="#d9c8ff" opacity=".22" filter="url(#soft)"/>
-      </g>
       <!-- the lids' shadow and a dark rim where eye meets lid -->
       <path id="apShadow" fill="none" stroke="#000" stroke-width="70" opacity=".85" filter="url(#lidShadow)"/>
     </g>
-
     <!-- the lids have thickness: a soft, wet, slightly lighter margin around the opening -->
     <path id="lidFold" fill="none" stroke="#000" stroke-width="60" opacity=".45" filter="url(#softer)"/>
     <path id="lidMargin" fill="none" stroke="#1c1722" stroke-width="22" opacity=".55" filter="url(#soft)"/>
@@ -297,6 +295,16 @@
       <path id="creaseHi3" stroke-width="4"/>
     </g>
   </svg>
+  <div class="ke-gloss" id="glossWrap"><svg viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <!-- wet cornea: a broad sheen and the sharp reflection of a light above -->
+      <g id="gloss">
+        <ellipse cx="740" cy="360" rx="300" ry="110" fill="#fff" opacity=".05" filter="url(#softer)"/>
+        <path d="M640 330 q40 -40 110 -34 q-10 22 -28 30 q-40 -4 -82 4z" fill="#fff" opacity=".78" filter="url(#soft)"/>
+        <ellipse cx="702" cy="315" rx="36" ry="13" fill="#fff" opacity=".85" transform="rotate(-14 702 315)"/>
+        <ellipse cx="905" cy="610" rx="22" ry="8" fill="#d9c8ff" opacity=".22" filter="url(#soft)"/>
+      </g>
+  </svg></div>
+
   <div class="ke-caus-wrap"><div class="ke-caustic a" id="causA"></div><div class="ke-caustic b" id="causB"></div></div>
   <div class="ke-rays"></div>
   <div class="ke-water"></div>
@@ -526,7 +534,10 @@
   let open = 0, openTarget = 1, blinkT = null;
   let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 }, lastMove = 0;
   let dilate = 1, dilateTarget = 1, hovering = false, entering = false;
-  const iris = $("iris"), pupilRect = $("pupilRect"), gloss = $("gloss"), svg = $("eye");
+  const iris = $("iris"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
+  // screen pixels per viewBox unit (the SVGs fill the screen with "slice")
+  let vbScale = 1; const vbFit = () => vbScale = Math.max(innerWidth / 1540, innerHeight / 963);
+  vbFit(); addEventListener("resize", vbFit);
 
   function blink(double) {
     if (entering) return;
@@ -570,7 +581,7 @@
     if (entering) return;
     // enter: the kraken rolls its eye back. The iris turns up under the upper lid, leaving the dark
     // eyeball, the lids droop a little, and the scene fades into the thesis
-    entering = true; dilateTarget = 0.8; openTarget = 0.82;
+    entering = true; dilateTarget = 0.8; openTarget = open; blinkT = null;
     lookTarget = { x: 30, y: -440 };
     ke.classList.add("gone"); document.body.classList.add("in"); window.keEntered = true;
     // once the roll is mostly done, freeze the eye's drawing: from here the zoom only scales a finished
@@ -607,7 +618,7 @@
     if (Math.abs(look.x - lastL.x) + Math.abs(look.y - lastL.y) > 0.08) {
       lastL = { x: look.x, y: look.y };
       iris.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
-      gloss.setAttribute("transform", `translate(${(-look.x * 0.12).toFixed(2)} ${(-look.y * 0.12).toFixed(2)})`);
+      glossWrap.style.transform = `translate3d(${(-look.x * 0.12 * vbScale).toFixed(2)}px, ${(-look.y * 0.12 * vbScale).toFixed(2)}px, 0)`;
     }
     // pupil: a horizontal slit that widens on hover and breathes slowly
     const breathe = 1 + 0.08 * Math.sin(now / 1400);
