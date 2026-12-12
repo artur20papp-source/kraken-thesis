@@ -135,6 +135,24 @@
          opacity: 0; transform: translateY(10px) scale(.96); pointer-events: none;
          transition: opacity .35s ease, transform .55s cubic-bezier(.34,1.45,.5,1); }
   .pop.on { opacity: 1; transform: none; pointer-events: auto; }
+  /* a window onto the news story: a small browser frame showing the live article page */
+  .pop .win { border-radius: 8px; overflow: hidden; border: 1px solid rgba(34,20,50,.14); background: #fff;
+              box-shadow: 0 6px 18px rgba(34,20,50,.12); }
+  .pop .win-bar { display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; background: #f2eef8;
+                  border-bottom: 1px solid rgba(34,20,50,.1); }
+  .pop .win-bar i { width: 8px; height: 8px; border-radius: 50%; background: #d6cbe6; }
+  .pop .win-url { flex: 1; margin-left: 8px; height: 16px; line-height: 16px; border-radius: 999px; background: #fff;
+                  font-size: 9.5px; color: #71717a; padding: 0 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pop .win-view { position: relative; display: block; height: 260px; overflow: hidden; cursor: pointer; background: #fafafa; }
+  .pop .win-view iframe { position: absolute; left: 0; top: 0; width: 1240px; height: 698px; border: 0;
+                          transform: scale(.3613); transform-origin: 0 0; pointer-events: none; }
+  .pop .win-load { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #9f7acb;
+                   background: #fafafa; transition: opacity .3s ease; pointer-events: none; }
+  .pop .win-cap { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11px; color: #71717a; }
+  .pop .win-tag { font-size: 9.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px;
+                  border-radius: 999px; }
+  .pop .win-tag.c { background: #3a2257; color: #fff; } .pop .win-tag.s { background: rgba(132,86,188,.14); color: #53317b; }
+  .pop .win-head { margin-top: 6px; font-size: 13.5px; font-weight: 600; color: #111; line-height: 1.35; }
   .pop h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #53317b; }
   .pop .big { font-size: 22px; font-weight: 600; letter-spacing: .01em; color: #111; }
   .pop .chg { font-size: 12px; margin-left: 8px; font-weight: 500; }
@@ -692,6 +710,34 @@ const V = 13;
 (function () {
   const pop = document.getElementById("pop");
   let hideT = null, owner = null;
+  // trusted outlets that allow their pages to be shown in a window: CBS News, ERR (Estonia's public
+  // broadcaster) and the Taipei Times. Status follows the map's legend
+  const NEWS = [
+    { site: "Nord Stream pipelines", year: 2022, status: "Confirmed", outlet: "CBS News", date: "18 Nov 2022",
+      head: "\u201cTraces of explosives\u201d found near undersea Nord Stream gas pipelines hit by \u201cgross sabotage\u201d",
+      url: "https://www.cbsnews.com/news/nord-stream-pipeline-explosion-explosives-gross-sabotage-europe-russia-gas/",
+      at: { x: .176, y: .3815, w: .078, h: .0205 } },
+    { site: "Balticconnector pipeline", year: 2023, status: "Suspected", outlet: "ERR News", date: "25 Sep 2024",
+      head: "New Balticconnector pipeline damage facts come to light",
+      url: "https://news.err.ee/1609470556/new-balticconnector-pipeline-damage-facts-come-to-light",
+      at: { x: .2163, y: .2955, w: .0806, h: .019 } },
+    { site: "C-Lion1 & BCS cables", year: 2024, status: "Suspected", outlet: "CBS News", date: "19 Nov 2024",
+      head: "Undersea cables cut or damaged, leading European nations to investigate possible sabotage",
+      url: "https://www.cbsnews.com/news/undersea-cables-cut-europe-finland-germany-hint-russia-sabotage/",
+      at: { x: .2176, y: .3563, w: .0766, h: .0138 } },
+    { site: "Estlink 2 cable", year: 2024, status: "Suspected", outlet: "ERR News", date: "4 Jan 2025",
+      head: "Finnish court upholds decision to seize Eagle S oil tanker",
+      url: "https://news.err.ee/1609566997/finnish-court-upholds-decision-to-seize-eagle-s-oil-tanker",
+      at: { x: .3056, y: .2907, w: .0517, h: .0209 } },
+    { site: "Taiwan-Penghu cable", year: 2025, status: "Confirmed", outlet: "Taipei Times", date: "13 Jun 2025",
+      head: "Captain in cable cutting case given prison sentence",
+      url: "https://www.taipeitimes.com/News/taiwan/archives/2025/06/13/2003838551",
+      at: { x: .4218, y: .362, w: .0766, h: .0276 } },
+    { site: "Matsu (Dongyin) cable", year: 2026, status: "Suspected", outlet: "Taipei Times", date: "2 Apr 2026",
+      head: "Chinese vessel suspected of damaging undersea cables",
+      url: "https://www.taipeitimes.com/News/taiwan/archives/2026/04/02/2003854889",
+      at: { x: .501, y: .2888, w: .0792, h: .0152 } }
+  ];
   const HOT = [
     // page 1: price, price target and upside all open the share price chart
     { page: 1, x: .355, y: .207, w: .4275, h: .061, render: priceChart },
@@ -699,13 +745,15 @@ const V = 13;
     { page: 2, x: .2809, y: .1351, w: .0498, h: .017, panel: openUUV },
     // page 7: the 15x multiple, in the text and in the table, shows what the banks expect
     { page: 7, x: .5308, y: .2779, w: .0748, h: .0172, render: banks },
-    { page: 7, x: .1009, y: .4806, w: .785, h: .0166, render: banks }
+    { page: 7, x: .1009, y: .4806, w: .785, h: .0166, render: banks },
+    // page 5, Exhibit 10: each attack on the map opens a window onto the news story
+    ...NEWS.map(n => ({ page: 5, ...n.at, beside: true, render: el => news(el, n) }))
   ];
   // wait for the reader to build its pages, then lay the hotspots on them
   const wait = setInterval(() => {
     if (!document.getElementById("p1")) return; clearInterval(wait);
     for (const h of HOT) {
-      const el = document.createElement("div"); el.className = "hot" + (h.panel ? " click" : "");
+      const el = document.createElement("div"); el.className = "hot" + (h.panel ? " click" : "") + (h.beside ? " beside" : "");
       Object.assign(el.style, { left: h.x * 100 + "%", top: h.y * 100 + "%", width: h.w * 100 + "%", height: h.h * 100 + "%" });
       document.getElementById("p" + h.page).appendChild(el);
       if (h.panel) { el.addEventListener("click", () => h.panel()); continue; }   // opens a side panel instead of a pop-up
@@ -721,7 +769,7 @@ const V = 13;
     clearTimeout(hideT);
     if (owner !== el) {
       const same = owner && owner._render === h.render && pop.classList.contains("on");
-      owner && owner.classList.remove("on"); owner = el; el._render = h.render; el.classList.add("on");
+      owner && owner.classList.remove("on"); owner = el; el._render = h.render; el._beside = h.beside; el.classList.add("on");
       if (!same) h.render(pop);
     }
     place(el); pop.classList.add("on");
@@ -730,11 +778,46 @@ const V = 13;
     const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
     let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 12;
     if (y + ph > innerHeight - 10) y = r.top - ph - 12;
+    // map windows open beside the marker, so they never cover the other markers
+    if (el._beside) {
+      y = Math.max(66, Math.min(innerHeight - ph - 10, r.top + r.height / 2 - ph / 2));
+      if (r.right + 16 + pw <= innerWidth - 10) x = r.right + 16;
+      else if (r.left - 16 - pw >= 10) x = r.left - 16 - pw;
+      else {
+        // no room beside it: go above or below all the markers of this map
+        const all = [...el.parentNode.querySelectorAll(".hot.beside")].map(n => n.getBoundingClientRect());
+        const top = Math.min(...all.map(b => b.top)), bot = Math.max(...all.map(b => b.bottom));
+        const below = innerHeight - 10 - (bot + 12), above = top - 12 - 66, room = Math.max(below, above);
+        // too tall for the room left: shorten the window onto the article so the map stays clear
+        const view = pop.querySelector(".win-view");
+        if (view && ph > room) { const vh = Math.max(110, view.offsetHeight - (ph - room)); view.style.height = vh + "px"; }
+        const ph2 = pop.offsetHeight;
+        y = below >= above ? bot + 12 : top - ph2 - 12;
+      }
+    }
     x = Math.max(10, Math.min(innerWidth - pw - 10, x));
     pop.style.left = x + "px"; pop.style.top = Math.max(66, y) + "px";
   }
   function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 220); }
   function hide() { pop.classList.remove("on"); owner && owner.classList.remove("on"); owner = null; }
+
+  // ---------- the attacks on the map, each with a window onto the news story ----------
+  function news(el, n) {
+    el.style.width = "480px";
+    const u = new URL(n.url);
+    el.innerHTML = `<div class="win">
+        <div class="win-bar"><i></i><i></i><i></i><span class="win-url">${u.hostname.replace(/^www\./, "")}${u.pathname.length > 34 ? u.pathname.slice(0, 34) + "…" : u.pathname}</span></div>
+        <a class="win-view" href="${n.url}" target="_blank" rel="noopener noreferrer" title="Open the article">
+          <iframe src="${n.url}" loading="eager" referrerpolicy="no-referrer" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+          <span class="win-load">Loading ${n.outlet}…</span>
+        </a>
+      </div>
+      <div class="win-cap"><span class="win-tag ${n.status === "Confirmed" ? "c" : "s"}">${n.status} sabotage</span><span>${n.year} · ${n.site}</span></div>
+      <div class="win-head">${n.head}</div>
+      <div class="src">${n.outlet}, ${n.date}. Click the window to read it on their site.</div>`;
+    const f = el.querySelector("iframe");
+    f.addEventListener("load", () => el.querySelector(".win-load").style.opacity = 0);
+  }
 
   // ---------- side panel: the technologies inside a UUV that Kraken now supplies ----------
   const TECH = [
