@@ -133,6 +133,7 @@
   body.notes .note { opacity: 1; transform: none; pointer-events: auto; transition-delay: .25s; }
   .note h4 { margin: 0 0 6px; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: .8em; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #53317b; }
   .note p { margin: 0; }
+  .note p + p { margin-top: .6em; }
   .note a { color: #53317b; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .note::after { content: ""; position: absolute; top: 18px; width: 18px; height: 1px; background: rgba(185,159,217,.7); }
   .note.left::after { right: -19px; } .note.right::after { left: -19px; }
@@ -795,12 +796,10 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
       text: "All of Kraken's own figures come from its reports. I read every PDF Kraken Robotics publishes on its website: annual and quarterly reports, investor presentations and product documents." },
     { page: 2, y: .085, side: "left", title: "Introduction",
       text: "I found it hard not to write more about the technology. This page took me the most time: deciding what an introduction should cover and, because of the 10-minute reading limit, what to leave out." },
-    { page: 2, y: .085, side: "left", title: "Synthetic aperture sonar",
-      text: "A normal sonar sends one ping and gets a picture that blurs the further away things are. SAS keeps pinging as the drone moves and combines the echoes, as if its antenna were many meters long. The result is a photo-like image of the seabed, sharp to a few centimeters even at long range, good enough to spot a mine or a damaged cable." },
-    { page: 2, y: .3, side: "left", title: "Underwater navigation",
-      text: "GPS doesn't work underwater, so a drone navigates \u201cblind\u201d. It uses inertial sensors that track every movement, plus sound beacons from a ship that correct its position." },
-    { page: 2, y: .45, side: "left", title: "Underwater communication",
-      text: "Radio waves die within a few meters in seawater, so drones talk with sound, which is slow but travels kilometers. Over short distances they can use light (LED or laser), which is much faster." },
+    { page: 2, y: .085, side: "left", title: "The technology", text: "", parts: [
+      ["Synthetic aperture sonar", "A normal sonar sends one ping and gets a picture that blurs the further away things are. SAS keeps pinging as the drone moves and combines the echoes, as if its antenna were many meters long. The result is a photo-like image of the seabed, sharp to a few centimeters even at long range, good enough to spot a mine or a damaged cable."],
+      ["Underwater navigation", "GPS doesn't work underwater, so a drone navigates \u201cblind\u201d. It uses inertial sensors that track every movement, plus sound beacons from a ship that correct its position."],
+      ["Underwater communication", "Radio waves die within a few meters in seawater, so drones talk with sound, which is slow but travels kilometers. Over short distances they can use light (LED or laser), which is much faster."] ] },
     { page: 3, y: .085, side: "right", title: "M&A",
       text: "At first I was confused. Early in the year I had heard rumors that someone, specifically Anduril, wanted to buy Kraken Robotics, which is partly why the share price initially jumped. In the end I think the Covelya acquisition was even better for Kraken, purely because of the synergies and the growth it brings. I do expect Kraken to be bought one day, but not any time soon." },
     { page: 5, y: .072, side: "left", title: "Defense",
@@ -816,6 +815,10 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
   const els = NOTES.map(n => {
     const el = document.createElement("div"); el.className = "note " + n.side;
     el.innerHTML = `<h4></h4><p></p>`; el.querySelector("h4").textContent = n.title; el.querySelector("p").textContent = n.text;
+    // a note in parts: one short paragraph each, led by its name in bold
+    if (n.parts) { el.querySelector("p").remove(); n.parts.forEach(([h, t]) => {
+      const q = document.createElement("p"), b = document.createElement("b"); b.textContent = h + ". ";
+      q.append(b, t); el.appendChild(q); }); }
     if (n.link) { const a = document.createElement("a"); a.href = n.link; a.target = "_blank"; a.rel = "noopener"; a.textContent = n.label; el.querySelector("p").appendChild(a); }
     box.appendChild(el); return el;
   });
