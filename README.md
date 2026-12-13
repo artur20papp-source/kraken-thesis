@@ -4,7 +4,7 @@ An interactive version of my investment thesis on Kraken Robotics.
 
 **Live site:** https://artur20papp-source.github.io/kraken-thesis/
 
-**Recommendation:** BUY (watcher position) | Price target C$3.95 (12.5x 2027E EBITDA) | Price C$3.08 (close, 11 Dec 2026) | Upside +28% | Horizon 2-3 years
+**Recommendation:** BUY (watcher position) | Price target C$4.00 (12.7x 2027E EBITDA) | Price C$3.08 (close, 11 Dec 2026) | Upside +30% | Horizon 2-3 years
 
 ## What's on the site
 
@@ -13,7 +13,7 @@ An interactive version of my investment thesis on Kraken Robotics.
 - **Pop-ups:**
   - Page 1: hover the price, price target or upside for the share price chart (1M to 5Y).
   - Page 2: click "UUVs" for a panel with the technologies Kraken supplies inside a UUV.
-  - Page 7: hover the 12.5x multiple for the banks' price targets.
+  - Page 7: hover the 12.7x multiple for the banks' price targets.
 
 ## Files
 
