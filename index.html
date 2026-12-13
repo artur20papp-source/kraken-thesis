@@ -58,11 +58,9 @@
   .ke-caus-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; mix-blend-mode: screen;
                   -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%);
                           mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.1) 100%); }
-  .ke-caustic { position: absolute; pointer-events: none; opacity: .09; background-size: 900px 560px; will-change: transform; }
-  .ke-caustic.a { inset: -560px 0 0 -900px; animation: ke-caus-a 26s linear infinite; }
-  .ke-caustic.b { inset: -760px -1200px 0 0; animation: ke-caus-b 34s linear infinite; opacity: .06; background-size: 1200px 760px; }
-  @keyframes ke-caus-a { to { transform: translate3d(900px, 560px, 0); } }
-  @keyframes ke-caus-b { to { transform: translate3d(-1200px, 760px, 0); } }
+  /* the two caustic layers are drawn into one screen-sized canvas (as two huge sliding layers they were
+     ~14 screens of picture for a phone's graphics chip to hold every frame) */
+  .ke-caustic { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   /* shafts of light coming down through the water, slowly swaying */
   .ke-rays { position: absolute; left: -20%; right: -20%; top: -30%; height: 110%; pointer-events: none;
              mix-blend-mode: screen; opacity: .3; transform-origin: 50% 0;
@@ -372,8 +370,18 @@
     <g clip-path="url(#apertureI)">
       <g id="iris">
         <image id="irisImg" x="480" y="180" width="640" height="640"/>
+      </g>
+    </g>
+  </svg>
+  <!-- the pupil on a layer of its own, moving with the iris: its slow breathing redraws only this small shape,
+       not the whole iris picture -->
+  <svg id="eyePupil" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><clipPath id="apertureP"><path id="apPathP"/></clipPath>
+      <filter id="softP" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+    <g clip-path="url(#apertureP)">
+      <g id="pupilMove">
         <g id="pupil" transform="translate(800 500)">
-          <ellipse id="pupilHalo" rx="150" ry="52" fill="#07030c" opacity=".7" filter="url(#soft)"/>
+          <ellipse id="pupilHalo" rx="150" ry="52" fill="#07030c" opacity=".7" filter="url(#softP)"/>
           <path id="pupilRect" fill="#010003"/>
         </g>
       </g>
@@ -414,7 +422,7 @@
       </g>
   </svg></div>
 
-  <div class="ke-caus-wrap"><div class="ke-caustic a" id="causA"></div><div class="ke-caustic b" id="causB"></div></div>
+  <div class="ke-caus-wrap"><canvas class="ke-caustic" id="caus"></canvas></div>
   <div class="ke-rays"></div>
   <div class="ke-water"></div>
   <div class="ke-haze"></div>
@@ -541,8 +549,27 @@
         values="0 0 0 0 .72  0 0 0 0 .82  0 0 0 0 1  -9 0 0 0 1.15"/>
     </filter>
     <rect width="100%" height="100%" filter="url(#c)"/></svg>`;
-  // (rendered from causSvg into img/intro_caustic.webp)
-  $("causA").style.backgroundImage = $("causB").style.backgroundImage = "url(img/intro_caustic.webp)";
+  // (rendered from causSvg into img/intro_caustic.webp). Two copies drift against each other, as before:
+  // one at 900x560 moving down-right over 26s at 9%, one stretched to 1200x760 moving down-left over 34s at 6%
+  (function caustics() {
+    const cv = $("caus"), g = cv.getContext("2d"), im = new Image(); let pa, pb, w, h, dpr;
+    const size = () => { dpr = Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); };
+    size(); addEventListener("resize", size);
+    im.onload = () => { pa = g.createPattern(im, "repeat"); pb = g.createPattern(im, "repeat"); requestAnimationFrame(draw); };
+    im.src = "img/intro_caustic.webp";
+    const t0 = performance.now();
+    function draw(now) {
+      if (window.keEntered) return;
+      const ta = ((now - t0) / 26000) % 1, tb = ((now - t0) / 34000) % 1;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+      g.globalAlpha = .09; pa.setTransform(new DOMMatrix([dpr, 0, 0, dpr, (ta * 900 - 900) * dpr, (ta * 560 - 560) * dpr]));
+      g.fillStyle = pa; g.fillRect(0, 0, cv.width, cv.height);
+      g.globalAlpha = .06; pb.setTransform(new DOMMatrix([dpr * 1200 / 900, 0, 0, dpr * 760 / 560, -tb * 1200 * dpr, (tb * 760 - 760) * dpr]));
+      g.fillStyle = pb; g.fillRect(0, 0, cv.width, cv.height);
+      requestAnimationFrame(draw);
+    }
+  })();
   function rasterisePng(svg, w, h, done) {
     const img = new Image();
     img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h;
@@ -614,7 +641,7 @@
   }
   function drawLids(open) {
     const p = lidPaths(Math.max(open, 0.002));
-    $("apPath").setAttribute("d", p.ap); $("apPathI").setAttribute("d", p.ap); $("apPathL").setAttribute("d", p.ap);
+    $("apPath").setAttribute("d", p.ap); $("apPathI").setAttribute("d", p.ap); $("apPathP").setAttribute("d", p.ap); $("apPathL").setAttribute("d", p.ap);
     // the reflection sits on the eye: it goes as the lid comes down
     $("glossWrap").style.opacity = Math.max(0, Math.min(1, (open - 0.55) / 0.35)).toFixed(3);
     $("apShadow").setAttribute("d", p.ap);
@@ -636,7 +663,7 @@
   let open = 0, openTarget = 1, blinkT = null;
   let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 }, lastMove = 0;
   let dilate = 1, dilateTarget = 1, hovering = false, entering = false;
-  const iris = $("iris"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
+  const iris = $("iris"), pupilMove = $("pupilMove"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
   // screen pixels per viewBox unit (the SVGs fill the screen with "slice")
   let vbScale = 1; const vbFit = () => vbScale = Math.max(innerWidth / 1540, innerHeight / 963);
   vbFit(); addEventListener("resize", vbFit);
@@ -728,6 +755,7 @@
     if (Math.abs(look.x - lastL.x) + Math.abs(look.y - lastL.y) > 0.08) {
       lastL = { x: look.x, y: look.y };
       iris.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
+      pupilMove.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
       glossWrap.style.transform = `translate3d(${(-look.x * 0.12 * vbScale).toFixed(2)}px, ${(-look.y * 0.12 * vbScale).toFixed(2)}px, 0)`;
     }
     // pupil: a horizontal slit that widens on hover and breathes slowly
