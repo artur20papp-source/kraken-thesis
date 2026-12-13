@@ -565,14 +565,18 @@
   // one at 900x560 moving down-right over 26s at 9%, one stretched to 1200x760 moving down-left over 34s at 6%
   if (!document.body.classList.contains("lite")) (function caustics() {
     const cv = $("caus"), g = cv.getContext("2d"), im = new Image(); let pa, pb, w, h, dpr;
-    const size = () => { dpr = Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    const slow = () => document.body.classList.contains("slow");
+    const size = () => { dpr = slow() ? 1 : Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); };
+    let n = 0;
     size(); addEventListener("resize", size);
     im.onload = () => { pa = g.createPattern(im, "repeat"); pb = g.createPattern(im, "repeat"); requestAnimationFrame(draw); };
     im.src = "img/intro_caustic.webp";
     const t0 = performance.now();
     function draw(now) {
       if (window.keEntered || document.body.classList.contains("lite")) return;
+      // a slow computer: drawn at 30 frames a second, at normal pixel density (it moves under a pixel a frame)
+      if (slow()) { if (dpr !== 1) size(); if (n++ & 1) return requestAnimationFrame(draw); }
       const ta = ((now - t0) / 26000) % 1, tb = ((now - t0) / 34000) % 1;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
       g.globalAlpha = .09; pa.setTransform(new DOMMatrix([dpr, 0, 0, dpr, (ta * 900 - 900) * dpr, (ta * 560 - 560) * dpr]));
@@ -594,7 +598,8 @@
   if (!document.body.classList.contains("lite")) (function snow() {
     const cv = $("snow"), g = cv.getContext("2d");
     let w, h, dpr;
-    function size() { dpr = Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    const slow = () => document.body.classList.contains("slow"); let n = 0;
+    function size() { dpr = slow() ? 1 : Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
       cv.width = w * dpr; cv.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
     size(); addEventListener("resize", size);
     const rnd = Math.random, specks = [], bubbles = [];
@@ -615,6 +620,7 @@
     const bub = setInterval(() => { if (window.keEntered) return clearInterval(bub); if (rnd() < 0.6) newBubble(); }, 5000);
     let last = performance.now();
     function tick(now) {
+      if (slow()) { if (dpr !== 1) size(); if (n++ & 1) return requestAnimationFrame(tick); }
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       g.clearRect(0, 0, w, h);
       for (const s of specks) {
@@ -793,8 +799,8 @@
 
   // a safety net for slow computers: the full scene stays unless this machine really can't keep up.
   // After the start, 90 frames are timed while the page is in view; if the typical frame takes over 25 ms
-  // (under 40 frames a second), the underwater effects are dropped, as on phones, the eye stops blinking,
-  // and the eye itself stays
+  // (under 40 frames a second), the water stays but its two canvases are drawn at half the rate, and the
+  // eye stops blinking
   if (!document.body.classList.contains("lite")) setTimeout(function probe() {
     if (window.keEntered) return;
     if (document.hidden) return setTimeout(probe, 1000);
@@ -803,7 +809,7 @@
       if (document.hidden) return setTimeout(probe, 1000);
       if (d.length < 90) return requestAnimationFrame(f);
       d.sort((a, b) => a - b);
-      if (d[45] > 25 && !window.keEntered) document.body.classList.add("lite", "slow");
+      if (d[45] > 25 && !window.keEntered) document.body.classList.add("slow");
     })(p);
   }, 2500);
 })();
