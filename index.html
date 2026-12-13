@@ -1128,12 +1128,14 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
   // ---------- the share price over time ----------
   let hist = null;
   fetch("data/png_history.json").then(r => r.json()).then(j => hist = j);
-  const RANGES = [["1M", 22], ["6M", 126], ["1Y", 252], ["2Y", 504], ["5Y", 99999]];
+  const RANGES = [["1M", 22], ["6M", 126], ["1Y", 252], ["2Y", 504], ["5Y", 99999], ["ATH", 0]];
   let range = "1Y";
   function priceChart(el) {
     el.style.width = "";
     if (!hist) { el.innerHTML = "<h4>Kraken Robotics · TSXV: PNG</h4>Loading…"; setTimeout(() => owner && priceChart(el), 300); return; }
-    const n = RANGES.find(r => r[0] === range)[1], d = hist.d.slice(-n), c = hist.c.slice(-n);
+    // ATH: from the all-time high to today
+    const athI = hist.c.indexOf(Math.max(...hist.c));
+    const n = range === "ATH" ? hist.c.length - athI : RANGES.find(r => r[0] === range)[1], d = hist.d.slice(-n), c = hist.c.slice(-n);
     const last = c[c.length - 1], first = c[0], ch = (last / first - 1) * 100;
     const hi = Math.max(...c), lo = Math.min(...c), hiI = c.indexOf(hi);
     const TARGET = 4.00, W = 364, H = 170, top = Math.max(hi, TARGET) * 1.06, bot = Math.min(lo, 0) ;
@@ -1142,7 +1144,7 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
     const fmt = s => new Date(s + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     el.innerHTML = `
       <h4>Kraken Robotics · TSXV: PNG</h4>
-      <div><span class="big">C$${last.toFixed(2)}</span><span class="chg ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "+" : ""}${ch.toFixed(1)}% over ${range}</span></div>
+      <div><span class="big">C$${last.toFixed(2)}</span><span class="chg ${ch >= 0 ? "up" : "down"}">${ch >= 0 ? "+" : ""}${ch.toFixed(1)}% ${range === "ATH" ? "since the all-time high" : "over " + range}</span></div>
       <div class="tabs">${RANGES.map(r => `<button class="${r[0] === range ? "sel" : ""}" data-r="${r[0]}">${r[0]}</button>`).join("")}</div>
       <svg viewBox="0 0 ${W} ${H}">
         <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
@@ -1152,7 +1154,7 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
         <path d="${line}L${W},${H}L0,${H}Z" fill="url(#pg)"/>
         <path d="${line}" fill="none" stroke="#6b3fa0" stroke-width="1.8" stroke-linejoin="round"/>
         <circle cx="${X(hiI)}" cy="${Y(hi)}" r="2.5" fill="#221432"/>
-        <text x="${Math.min(W - 4, Math.max(4, X(hiI)))}" y="${Y(hi) - 7}" text-anchor="${X(hiI) > W * .8 ? "end" : X(hiI) < W * .2 ? "start" : "middle"}" fill="#221432" font-size="10" font-weight="600">High C$${hi.toFixed(2)}</text>
+        <text x="${Math.min(W - 4, Math.max(4, X(hiI)))}" y="${Y(hi) - 7}" text-anchor="${X(hiI) > W * .8 ? "end" : X(hiI) < W * .2 ? "start" : "middle"}" fill="#221432" font-size="10" font-weight="600">${range === "ATH" || hiI === c.length - 1 - (hist.c.length - 1 - athI) ? "All-time high" : "High"} C$${hi.toFixed(2)}</text>
         <circle cx="${W}" cy="${Y(last)}" r="3.5" fill="#6b3fa0" stroke="#fff" stroke-width="1.5"/>
         <g class="cross" style="display:none"><line y1="0" y2="${H}" stroke="#221432" stroke-opacity=".25"/>
           <circle r="3" fill="#221432"/><text font-size="10" fill="#111" font-weight="600"></text></g>
