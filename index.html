@@ -231,6 +231,18 @@
   .tech .row.sel .tx { grid-template-rows: 1fr; } .tech .row.sel .tx > div { padding-top: 6px; }
   .side .src { margin-top: 12px; color: #a1a1aa; font-size: 10px; }
   .hot.click { cursor: pointer; }
+  .tip { position: absolute; z-index: 4; transform: translate(-50%, 14px); margin-top: 9px; display: flex; align-items: center; gap: 6px;
+         max-width: 220px; width: max-content; padding: 5px 5px 5px 9px; border-radius: 7px; background: #3a2257; color: #fff;
+         font: 500 10.5px/1.3 'Hanken Grotesk', Arial, sans-serif; box-shadow: 0 5px 16px rgba(34,20,50,.26);
+         opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+  .tip.in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .tip::before { content: ""; position: absolute; left: 50%; top: -4px; width: 8px; height: 8px; margin-left: -4px;
+                 background: #3a2257; transform: rotate(45deg); border-radius: 2px; }
+  .tip.r { transform: translate(-80%, 14px); } .tip.r.in { transform: translate(-80%, 0); } .tip.r::before { left: 80%; }
+  .tip button { flex: none; width: 15px; height: 15px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff;
+                font-size: 8px; line-height: 15px; cursor: pointer; padding: 0; }
+  .tip button:hover { background: rgba(255,255,255,.3); }
+  .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -839,7 +851,46 @@ const V = 15;
       el.addEventListener("pointerleave", () => hideSoon());
       el.addEventListener("click", () => show(h, el));
     }
+    tips();
   }, 100);
+  // ---------- first-visit cues: a small bubble points at each hover / click area, once per page ----------
+  const TIPS = [
+    { id: "price", page: 1, x: .5688, y: .268, text: "Hover to see the share price chart" },
+    { id: "uuv", page: 2, x: .3058, y: .152, text: "Click UUVs to see Kraken's systems inside an underwater drone" },
+    { id: "map", page: 5, x: .378, y: .418, text: "Hover an accident on the map to read the news story" },
+    { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
+  ];
+  function tips() {
+    let seen = []; try { seen = JSON.parse(localStorage.getItem("tipsClosed") || "[]"); } catch (e) {}
+    const close = (t, el) => { el.classList.remove("in"); setTimeout(() => el.remove(), 300);
+      if (!seen.includes(t.id)) { seen.push(t.id); try { localStorage.setItem("tipsClosed", JSON.stringify(seen)); } catch (e) {} } };
+    const rd = document.getElementById("reader"), pending = [];
+    for (const t of TIPS) {
+      if (seen.includes(t.id)) continue;
+      const pg = document.getElementById("p" + t.page); if (!pg) continue;
+      const el = document.createElement("div"); el.className = "tip" + (t.x > .7 ? " r" : "");
+      el.style.left = t.x * 100 + "%"; el.style.top = t.y * 100 + "%";
+      el.innerHTML = `<span></span><button aria-label="Close">\u2715</button>`; el.querySelector("span").textContent = t.text;
+      el.querySelector("button").addEventListener("click", e => { e.stopPropagation(); close(t, el); });
+      pg.appendChild(el);
+      // a sentinel at the bubble's spot: the bubble appears once that part of the page is well in view
+      const s = document.createElement("i"); s.className = "tip-at"; s.style.top = t.y * 100 + "%"; pg.appendChild(s);
+      pending.push({ s, el });
+      // using the area also dismisses its bubble
+      const hots = [...pg.querySelectorAll(".hot")].filter(h => t.id === "map" ? h.classList.contains("beside") : !h.classList.contains("beside"));
+      hots.forEach(h => h.addEventListener(h.classList.contains("click") ? "click" : "pointerenter", () => el.isConnected && el.classList.contains("in") && close(t, el)));
+    }
+    // a bubble appears once the reader is open and its spot is in the middle half of the screen
+    const check = () => {
+      if (!rd.classList.contains("done")) return;
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const r = pending[i].s.getBoundingClientRect();
+        if (r.top > innerHeight * .2 && r.top < innerHeight * .8) { const el = pending[i].el; pending.splice(i, 1); setTimeout(() => el.classList.add("in"), 350); }
+      }
+    };
+    rd.addEventListener("scroll", check, { passive: true });
+    new MutationObserver(check).observe(rd, { attributes: true, attributeFilter: ["class"] }); check();
+  }
   pop.addEventListener("pointerenter", () => clearTimeout(hideT));
   pop.addEventListener("pointerleave", e => { if (e.relatedTarget === null && pop.querySelector("iframe")) return; hideSoon(); });
   // ...and close it once the pointer is back on the page, away from the window and its marker
