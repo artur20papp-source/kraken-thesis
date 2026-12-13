@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kraken Robotics · Investment thesis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #030204; color: #e9e6ef;
@@ -56,6 +58,8 @@
   /* the whole scene drifts gently, as if the current moves us both */
   .ke svg { animation: ke-drift 14s ease-in-out infinite; }
   .ke-glow { opacity: .55; }
+  /* while the eye waits for its pictures it stays shut and still: the drift starts when it opens */
+  .ke.waiting svg, .ke.waiting #apWrap, .ke.waiting .lids-cv { animation-play-state: paused; }
   @keyframes ke-drift { 0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1.02); }
                         33% { transform: translate(-10px, 7px) rotate(-.35deg) scale(1.025); }
                         66% { transform: translate(8px, -5px) rotate(.3deg) scale(1.02); } }
@@ -99,6 +103,11 @@
              animation: ke-hint 4s ease-in-out infinite; }
   @keyframes ke-hint { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
   .ke.gone .ke-title, .ke.gone .ke-hint { opacity: 0; transition: opacity .5s ease; }
+  /* under the hint, only while the eye waits shut for its pictures (and only if that takes a moment) */
+  .ke-load { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; pointer-events: none;
+             font-size: 9px; letter-spacing: .28em; text-transform: uppercase; color: #6f6482;
+             opacity: 0; transition: opacity .4s ease; }
+  .ke.waiting .ke-load { opacity: .6; transition: opacity .4s ease .4s; }
 
   /* ---------- the reader: the thesis page by page, scrolled like a PDF ---------- */
   /* entering, like Baldwin's map: we fly into the eye, and the thesis is inside it, small at first,
@@ -470,6 +479,7 @@
   <div class="ke-dark"></div>
   <div class="ke-title">KRAKEN&nbsp;&nbsp;<span>ROBOTICS</span></div>
   <div class="ke-hint">Click the eye</div>
+  <div class="ke-load">Loading · the eye opens when ready</div>
 </div>
 
 <script>
@@ -713,7 +723,17 @@
   }
 
   // ---------- life: blinking, looking at the cursor, the pupil widening ----------
-  let open = 0, openTarget = 1, blinkT = null;
+  // the eye stays shut until its skin and iris have arrived (on a slow connection that can take a moment),
+  // so it never opens on an unfinished picture; at most 4 s, then it opens anyway
+  let open = 0, openTarget = 0, blinkT = null;
+  // ...and until the lid pictures are drawn (see below), so the opening itself has the computer to itself
+  let framesDone; const framesReady = new Promise(r => framesDone = r);
+  Promise.race([
+    Promise.all(["img/intro_skin.webp", "img/intro_iris.webp"].map(src => { const i = new Image(); i.src = src;
+      return i.decode().catch(() => {}); }).concat(framesReady)),
+    new Promise(r => setTimeout(r, 4000))
+  ]).then(() => { if (!entering) openTarget = 1; $("ke").classList.remove("waiting"); });
+  $("ke").classList.add("waiting");
   let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 }, lastMove = 0;
   let dilate = 1, dilateTarget = 1, hovering = false, entering = false;
   const iris = $("iris"), eyeIris = $("eyeIris"), eyePupil = $("eyePupil"), apWrap = $("apWrap"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
@@ -729,7 +749,7 @@
     const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
     (function next() {
       if (window.keEntered) return;
-      if (list.length > LV) { frames = { list, W, H, vw: innerWidth, vh: innerHeight }; building = false;
+      if (list.length > LV) { frames = { list, W, H, vw: innerWidth, vh: innerHeight }; building = false; framesDone();
         lidsCv.width = W; lidsCv.height = H; return; }
       const c = lidsSvg.cloneNode(true); c.removeAttribute("id"); c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       c.setAttribute("width", W); c.setAttribute("height", H); c.insertAdjacentHTML("afterbegin", "<defs>" + defs + "</defs>");
@@ -737,7 +757,7 @@
       const img = new Image();
       img.onload = () => { const f = document.createElement("canvas"); f.width = W; f.height = H;
         f.getContext("2d").drawImage(img, 0, 0, W, H); list.push(f); idle(next); };
-      img.onerror = () => { building = false; };
+      img.onerror = () => { building = false; framesDone(); };
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c));
     })();
   }
@@ -754,15 +774,15 @@
     drawLidShapes(o, $);
     if (cvOn) { lidsSvg.style.visibility = ""; lidsCv.style.display = "none"; cvOn = false; }
   }
-  setTimeout(buildFrames, 1800);
+  setTimeout(buildFrames);
   addEventListener("resize", () => { frames = null; building = false; setTimeout(buildFrames, 800); });
   // screen pixels per viewBox unit (the SVGs fill the screen with "slice")
   let vbScale = 1; const vbFit = () => vbScale = Math.max(innerWidth / 1540, innerHeight / 963);
   vbFit(); addEventListener("resize", () => { vbFit(); lastO = -1; lastL = { x: 1e9, y: 0 }; });
 
   function blink(double) {
-    // a slow computer (see the safety net below) doesn't blink: redrawing the blurred lids is the heaviest part left
-    if (entering || document.body.classList.contains("slow")) return;
+    // a slow computer doesn't blink (redrawing the blurred lids is the heaviest part left); nor a shut eye
+    if (entering || openTarget === 0 || document.body.classList.contains("slow")) return;
     const t0 = performance.now();
     blinkT = { t0, double };
   }
@@ -849,7 +869,8 @@
     }
     if (Math.abs(o - lastO) > 0.0004) {
       drawOpening(o);
-      if (!(blinkT && lidsFromFrames(o))) lidsReal(o);
+      // the opening and blinks use the pictures; the fully open eye the real lids
+      if (!((blinkT || (o < 0.995 && !entering)) && lidsFromFrames(o))) lidsReal(o);
       lastO = o;
     } else if (!blinkT && cvOn) lidsReal(o);
     // eye movement: quick, like a saccade, then settles
