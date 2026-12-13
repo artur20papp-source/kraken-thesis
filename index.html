@@ -29,7 +29,10 @@
   .ke.gone { visibility: hidden; transition: visibility 0s linear 1.55s; }
   /* the blackout sits outside the zooming eye, so whatever the browser does with the huge scaled layer
      is always hidden behind solid black before the thesis rolls in */
-  .blackout { position: fixed; inset: 0; z-index: 15; background: #000; opacity: 0; pointer-events: none; }
+  /* the dark we fall into is the reader's own background (dots on near-black), so there is no seam when the
+     pages arrive; while they roll in, the reader is see-through and the dots stay still behind them */
+  .blackout { position: fixed; inset: 0; z-index: 15; opacity: 0; pointer-events: none;
+              background: radial-gradient(circle, #151515 1px, transparent 1.3px) 12px 12px / 24px 24px, #050505; }
   body.in .blackout { opacity: 1; transition: opacity 1s cubic-bezier(.4,0,.6,1) .5s; }
   /* as we sink into the eye it goes pitch black */
   .ke-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 3; }
@@ -108,6 +111,7 @@
   .reader.prime { transform: none; z-index: 14; }
   .reader.roll { transform: none; transition: transform 1.8s cubic-bezier(.2,.8,.2,1); }
   .reader.done { transform: none; pointer-events: auto; will-change: auto; }
+  .reader:not(.done) { background: transparent; }
   .reader:not(.done) .bar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* the top bar comes down from the top while the pages roll up, mirroring them: a full screen's height, on
      the same curve and timing, so they meet at the same moment (moved against the reader, which itself
