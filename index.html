@@ -324,7 +324,6 @@
   if (/[?&]slow\b/.test(location.search)) document.body.classList.add("slow");
   // decided before anything is drawn: a fixed piece of math is timed (about 12 ms on a fast desktop; over 40 ms,
   // over three times slower, is a weak computer), and a computer with only 1-2 processor cores counts as weak too.
-  // The frame test further down stays as a second check for a computer that passes this but still draws slowly.
   else if (!matchMedia("(pointer: coarse)").matches && innerWidth > 640) {
     const t = performance.now(); let x = 0;
     for (let i = 0; i < 2e5; i++) x += Math.sqrt(i) * Math.sin(i);
@@ -873,22 +872,6 @@
     if (!eyeDone) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-
-  // a safety net for slow computers: the full scene stays unless this machine really can't keep up.
-  // After the start, 90 frames are timed while the page is in view; if the typical frame takes over 25 ms
-  // (under 40 frames a second): the eye stops blinking, and half the
-  // water effects go (see .slow in the styles)
-  if (!document.body.classList.contains("lite") && !document.body.classList.contains("slow")) setTimeout(function probe() {
-    if (window.keEntered) return;
-    if (document.hidden) return setTimeout(probe, 1000);
-    const d = []; let p = performance.now();
-    (function f(t) { d.push(t - p); p = t;
-      if (document.hidden) return setTimeout(probe, 1000);
-      if (d.length < 90) return requestAnimationFrame(f);
-      d.sort((a, b) => a - b);
-      if (d[45] > 25 && !window.keEntered) document.body.classList.add("slow");
-    })(p);
-  }, 2500);
 })();
 </script>
 
