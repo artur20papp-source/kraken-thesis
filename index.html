@@ -17,6 +17,10 @@
             transform-origin: 50% 50%; will-change: transform; }
   .ke { will-change: transform, opacity; }
   .ke-gloss { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
+  #apWrap { position: absolute; inset: 0; transform-origin: 50% 50%; animation: ke-drift 14s ease-in-out infinite; will-change: transform; }
+  #apWrap svg { animation: none; transform: none; }
+  #eyeIris, #eyePupil { will-change: transform; }
+  .lite #apWrap { animation: none; transform: scale(1.02); }
   /* the zoom itself (scale 1 to 7) is driven from script: as a CSS transition, Chrome re-draws the eye at the
      animation's largest size when it starts, which stalls the first frames and shows half-drawn squares */
   .ke.gone { visibility: hidden; transition: visibility 0s linear 1.55s; }
@@ -371,32 +375,30 @@
     <rect x="-240" y="-150" width="2080" height="1300" fill="url(#skin)"/>
     <!-- a raised, darker ring of flesh around the socket -->
     <ellipse cx="800" cy="500" rx="640" ry="390" fill="url(#lidShade)"/>
-    <g clip-path="url(#aperture)"><rect x="0" y="0" width="1600" height="1000" fill="url(#ball)"/></g>
   </svg>
   <!-- the eye is split into layers the GPU keeps apart: only the iris layer is redrawn as it moves,
        the gloss slides as a finished picture, and the blurred lids are drawn once -->
+  <!-- everything seen through the eye opening sits in one box clipped to the opening (a CSS clip the GPU applies);
+       the iris and pupil inside it slide as finished pictures when the eye looks around, nothing is redrawn -->
+  <div id="apWrap">
+  <svg id="eyeBall" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect x="0" y="0" width="1600" height="1000" fill="url(#ball)"/>
+  </svg>
   <svg id="eyeIris" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><clipPath id="apertureI"><path id="apPathI"/></clipPath></defs>
-    <g clip-path="url(#apertureI)">
       <g id="iris">
         <image id="irisImg" x="480" y="180" width="640" height="640"/>
       </g>
-    </g>
   </svg>
   <!-- the pupil on a layer of its own, moving with the iris: its slow breathing redraws only this small shape,
        not the whole iris picture -->
   <svg id="eyePupil" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><clipPath id="apertureP"><path id="apPathP"/></clipPath>
-      <filter id="softP" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
-    <g clip-path="url(#apertureP)">
-      <g id="pupilMove">
+    <defs><filter id="softP" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>
         <g id="pupil" transform="translate(800 500)">
           <ellipse id="pupilHalo" rx="150" ry="52" fill="#07030c" opacity=".7" filter="url(#softP)"/>
           <path id="pupilRect" fill="#010003"/>
         </g>
-      </g>
-    </g>
   </svg>
+  </div>
   <svg id="eyeLids" viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><clipPath id="apertureL"><path id="apPathL"/></clipPath></defs>
     <g clip-path="url(#apertureL)">
@@ -651,7 +653,11 @@
   }
   function drawLids(open) {
     const p = lidPaths(Math.max(open, 0.002));
-    $("apPath").setAttribute("d", p.ap); $("apPathI").setAttribute("d", p.ap); $("apPathP").setAttribute("d", p.ap); $("apPathL").setAttribute("d", p.ap);
+    $("apPathL").setAttribute("d", p.ap);
+    // the same opening as a CSS clip in screen pixels: viewBox units -> pixels, as preserveAspectRatio "slice" maps them
+    const ox = (innerWidth - 1540 * vbScale) / 2 - 30 * vbScale, oy = (innerHeight - 963 * vbScale) / 2 - 19 * vbScale;
+    apWrap.style.clipPath = `path('${p.ap.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) =>
+      (x * vbScale + ox).toFixed(1) + "," + (y * vbScale + oy).toFixed(1))}')`;
     // the reflection sits on the eye: it goes as the lid comes down
     $("glossWrap").style.opacity = Math.max(0, Math.min(1, (open - 0.55) / 0.35)).toFixed(3);
     $("apShadow").setAttribute("d", p.ap);
@@ -673,10 +679,10 @@
   let open = 0, openTarget = 1, blinkT = null;
   let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 }, lastMove = 0;
   let dilate = 1, dilateTarget = 1, hovering = false, entering = false;
-  const iris = $("iris"), pupilMove = $("pupilMove"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
+  const iris = $("iris"), eyeIris = $("eyeIris"), eyePupil = $("eyePupil"), apWrap = $("apWrap"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
   // screen pixels per viewBox unit (the SVGs fill the screen with "slice")
   let vbScale = 1; const vbFit = () => vbScale = Math.max(innerWidth / 1540, innerHeight / 963);
-  vbFit(); addEventListener("resize", vbFit);
+  vbFit(); addEventListener("resize", () => { vbFit(); lastO = -1; lastL = { x: 1e9, y: 0 }; });
 
   function blink(double) {
     if (entering) return;
@@ -764,8 +770,8 @@
     look.x += (lookTarget.x - look.x) * k; look.y += (lookTarget.y - look.y) * k;
     if (Math.abs(look.x - lastL.x) + Math.abs(look.y - lastL.y) > 0.08) {
       lastL = { x: look.x, y: look.y };
-      iris.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
-      pupilMove.setAttribute("transform", `translate(${look.x.toFixed(2)} ${look.y.toFixed(2)})`);
+      const mv = `translate3d(${(look.x * vbScale).toFixed(2)}px, ${(look.y * vbScale).toFixed(2)}px, 0)`;
+      eyeIris.style.transform = mv; eyePupil.style.transform = mv;
       glossWrap.style.transform = `translate3d(${(-look.x * 0.12 * vbScale).toFixed(2)}px, ${(-look.y * 0.12 * vbScale).toFixed(2)}px, 0)`;
     }
     // pupil: a horizontal slit that widens on hover and breathes slowly
