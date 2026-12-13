@@ -66,7 +66,7 @@
      ~14 screens of picture for a phone's graphics chip to hold every frame) */
   .ke-caustic { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   /* shafts of light coming down through the water, slowly swaying */
-  .ke-rays { position: absolute; left: -20%; right: -20%; top: -30%; height: 110%; pointer-events: none;
+  .ke-rays { position: absolute; left: -12%; right: -12%; top: -30%; height: 110%; pointer-events: none;
              mix-blend-mode: screen; opacity: .3; transform-origin: 50% 0;
              /* the shafts' soft edges are baked into the gradient (it is the old stripes blurred by 22px, worked out
                 once), so phones don't have to blur a screen-sized layer on every frame */
@@ -570,7 +570,8 @@
   if (!document.body.classList.contains("lite")) (function caustics() {
     const cv = $("caus"), g = cv.getContext("2d"), im = new Image(); let pa, pb, w, h, dpr;
     const slow = () => document.body.classList.contains("slow");
-    const size = () => { dpr = slow() ? 1 : Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
+    // normal pixel density: the caustics are soft and only 6-9% visible, so finer pixels would not show
+    const size = () => { dpr = 1; w = cv.clientWidth; h = cv.clientHeight;
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); };
     let n = 0;
     size(); addEventListener("resize", size);
