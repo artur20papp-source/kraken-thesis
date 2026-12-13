@@ -267,8 +267,10 @@
     .bar-title { font-size: 11px; letter-spacing: .34em; }
     .group { gap: 5px; }
     .btn { height: 30px; min-width: 30px; padding: 0 9px; font-size: 11.5px; }
-    .pages, body.notes .pages { width: calc(100vw - 16px); padding: 62px 0 40px; gap: 12px; }
-    .note { width: auto; padding: 11px 13px 12px; z-index: 6; background: rgba(255,255,255,.97); }
+    .pages { width: calc(100vw - 16px); padding: 62px 0 40px; gap: 12px; }
+    body.notes .pages { width: 62vw; margin: 0 6px 0 auto; }
+    .note { width: calc(38vw - 18px); padding: 7px 8px 8px; line-height: 1.3; }
+    .note h4 { font-size: .78em; letter-spacing: .08em; }
     .note::after { display: none; }
     .pop { max-width: calc(100vw - 16px); max-height: calc(100vh - 70px); overflow-y: auto; }
     .pop .prod { grid-template-columns: 1fr; }
@@ -825,15 +827,20 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
   });
   function lay() {
     const gap = 28; let below = 0; const side = { left: 0, right: 0 };
+    const phone = innerWidth <= 640 && document.body.classList.contains("notes");
+    document.querySelectorAll(".pages > [id^=p]").forEach(p => p.style.marginTop = "");
     NOTES.forEach((n, i) => {
       const pg = document.getElementById("p" + n.page); if (!pg) return;
+      // a phone: a page waits until the notes of the page before it have ended, so each page sits beside its own notes
+      if (phone && n.page !== (NOTES[i - 1] || {}).page && below + 8 > pg.offsetTop)
+        pg.style.marginTop = below + 20 - pg.offsetTop + "px";
       const el = els[i];
       // the same size as the thesis's own text: 10pt Arial on a 595pt-wide page, scaled like the page
       el.style.fontSize = (pg.offsetWidth * 10 / 595.32).toFixed(2) + "px";
       el.style.top = pg.offsetTop + n.y * pg.offsetHeight + "px";
       // a phone has no room beside the pages: the note lies over the page, at its spot, in readable type
-      if (innerWidth <= 640) { el.style.fontSize = "12.5px"; el.style.left = "8px"; el.style.right = "8px";
-        // ...stacked, so a long note never covers the next one
+      // a phone: all notes in one column on the left, the pages move right; stacked so none covers the next
+      if (innerWidth <= 640) { el.style.fontSize = "9.5px"; el.style.left = ""; el.style.right = "calc(100% + 6px)";
         const top = Math.max(pg.offsetTop + n.y * pg.offsetHeight, below + 8); el.style.top = top + "px";
         below = top + el.offsetHeight; return; }
       if (n.side === "left") { el.style.left = ""; el.style.right = `calc(100% + ${gap}px)`; }
@@ -845,7 +852,7 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
   new ResizeObserver(lay).observe(box);
   btn.onclick = () => {
     const on = document.body.classList.toggle("notes");
-    btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on);
+    btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); requestAnimationFrame(lay);
   };
 })();
 </script>
@@ -905,13 +912,18 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
       if (h.tip) el.dataset.tip = h.tip;
       document.getElementById("p" + h.page).appendChild(el);
       if (h.panel) { el.addEventListener("click", () => h.panel()); continue; }   // opens a side panel instead of a pop-up
-      el.addEventListener("pointerenter", () => show(h, el));
-      el.addEventListener("pointerleave", () => hideSoon());
-      el.addEventListener("click", () => show(h, el));
+      let at = 0; el.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") { show(h, el); at = Date.now(); } });
+      el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") hideSoon(); });
+      // a tap opens it; tapping the same spot again closes it
+      let was = false; el.addEventListener("pointerdown", () => was = owner === el && pop.classList.contains("on"));
+      // (a hover just before the tap, as some phones send, doesn't count as already open)
+      el.addEventListener("click", () => { if (TOUCH && was && Date.now() - at > 600) hide(); else show(h, el); });
     }
     tips();
   }, 100);
   // ---------- first-visit cues: a small bubble points at each hover / click area, once per page ----------
+  // phones and tablets have no hover: everything opens with a tap
+  const TOUCH = matchMedia("(hover: none)").matches;
   const TIPS = [
     { id: "price", page: 1, x: .5688, y: .268, text: "Hover to see the share price chart" },
     { id: "uuv", page: 2, x: .3058, y: .152, text: "Click UUVs to see Kraken's systems inside an underwater drone" },
@@ -920,6 +932,7 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
     { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
   ];
   function tips() {
+    if (TOUCH) TIPS.forEach(t => t.text = t.text.replace(/^(Hover|Click)/, "Tap"));
     let seen = []; try { seen = JSON.parse(localStorage.getItem("tipsClosed.v4") || "[]"); } catch (e) {}
     const close = (t, el) => { el.classList.remove("in"); setTimeout(() => el.remove(), 300);
       if (!seen.includes(t.id)) { seen.push(t.id); try { localStorage.setItem("tipsClosed.v4", JSON.stringify(seen)); } catch (e) {} } };
@@ -971,7 +984,7 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
     if (!pop.classList.contains("on") || pop.contains(e.target) || (e.target.classList && e.target.classList.contains("hot"))) return;
     hide();
   });
-  pop.addEventListener("pointerleave", e => { if (e.relatedTarget === null && pop.querySelector("iframe")) return; hideSoon(); });
+  pop.addEventListener("pointerleave", e => { if (e.pointerType === "touch") return; if (e.relatedTarget === null && pop.querySelector("iframe")) return; hideSoon(); });
   // ...and close it once the pointer is back on the page, away from the window and its marker
   document.addEventListener("pointermove", e => {
     if (!pop.classList.contains("on") || !pop.querySelector("iframe")) return;
