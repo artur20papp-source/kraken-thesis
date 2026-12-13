@@ -20,6 +20,9 @@
   #apWrap { position: absolute; inset: 0; transform-origin: 50% 50%; animation: ke-drift 14s ease-in-out infinite; will-change: transform; }
   #apWrap svg { animation: none; transform: none; }
   #eyeIris, #eyePupil { will-change: transform; }
+  .lids-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none;
+             transform-origin: 50% 50%; animation: ke-drift 14s ease-in-out infinite; }
+  .lite .lids-cv { animation: none; transform: scale(1.02); }
   .lite #apWrap { animation: none; transform: scale(1.02); }
   /* the zoom itself (scale 1 to 7) is driven from script: as a CSS transition, Chrome re-draws the eye at the
      animation's largest size when it starts, which stalls the first frames and shows half-drawn squares */
@@ -428,6 +431,7 @@
       <path id="creaseHi3" stroke-width="4"/>
     </g>
   </svg>
+  <canvas class="lids-cv" id="lidsCv"></canvas>
   <div class="ke-gloss" id="glossWrap"><svg viewBox="30 19 1540 963" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <!-- wet cornea: a broad sheen and the sharp reflection of a light above -->
       <g id="gloss">
@@ -662,15 +666,19 @@
     const lower = `M${R},${ry} C${R - 190},${dn + 10} ${L + 160},${dn + 6} ${L},${ly}`;
     return { upper, lower, ap: upper + " " + lower.replace(/^M[^C]+/, "") + " Z" };
   }
-  function drawLids(open) {
+  function drawLids(open) { drawOpening(open); drawLidShapes(open, $); }
+  function drawOpening(open) {
     const p = lidPaths(Math.max(open, 0.002));
-    $("apPathL").setAttribute("d", p.ap);
     // the same opening as a CSS clip in screen pixels: viewBox units -> pixels, as preserveAspectRatio "slice" maps them
     const ox = (innerWidth - 1540 * vbScale) / 2 - 30 * vbScale, oy = (innerHeight - 963 * vbScale) / 2 - 19 * vbScale;
     apWrap.style.clipPath = `path('${p.ap.replace(/(-?[\d.]+),(-?[\d.]+)/g, (m, x, y) =>
       (x * vbScale + ox).toFixed(1) + "," + (y * vbScale + oy).toFixed(1))}')`;
     // the reflection sits on the eye: it goes as the lid comes down
     $("glossWrap").style.opacity = Math.max(0, Math.min(1, (open - 0.55) / 0.35)).toFixed(3);
+  }
+  function drawLidShapes(open, $) {
+    const p = lidPaths(Math.max(open, 0.002));
+    $("apPathL").setAttribute("d", p.ap);
     $("apShadow").setAttribute("d", p.ap);
     $("rimDark").setAttribute("d", p.ap);
     $("lidMargin").setAttribute("d", p.ap);
@@ -691,6 +699,45 @@
   let look = { x: 0, y: 0 }, lookTarget = { x: 0, y: 0 }, lastMove = 0;
   let dilate = 1, dilateTarget = 1, hovering = false, entering = false;
   const iris = $("iris"), eyeIris = $("eyeIris"), eyePupil = $("eyePupil"), apWrap = $("apWrap"), pupilRect = $("pupilRect"), glossWrap = $("glossWrap"), svg = $("eye");
+  // ---------- blinks without redrawing: the lids are drawn ahead at 13 openings (half resolution, they are
+  // soft shadows), quietly after load; during a blink the two nearest are blended on a canvas, and when the eye
+  // is open again the real, full-quality lids come back ----------
+  const LV = 12, lidsSvg = $("eyeLids"), lidsCv = $("lidsCv"), lg = lidsCv.getContext("2d");
+  let frames = null, building = false, cvOn = false;
+  function buildFrames() {
+    if (building || frames) return; building = true;
+    const W = Math.max(1, Math.round(innerWidth / 2)), H = Math.max(1, Math.round(innerHeight / 2)), list = [];
+    const defs = ["lidShadow", "tiny", "soft", "softer", "topShade"].map(id => $(id).outerHTML).join("");
+    const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
+    (function next() {
+      if (window.keEntered) return;
+      if (list.length > LV) { frames = { list, W, H, vw: innerWidth, vh: innerHeight }; building = false;
+        lidsCv.width = W; lidsCv.height = H; return; }
+      const c = lidsSvg.cloneNode(true); c.removeAttribute("id"); c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      c.setAttribute("width", W); c.setAttribute("height", H); c.insertAdjacentHTML("afterbegin", "<defs>" + defs + "</defs>");
+      drawLidShapes(list.length / LV, id => c.querySelector("#" + id));
+      const img = new Image();
+      img.onload = () => { const f = document.createElement("canvas"); f.width = W; f.height = H;
+        f.getContext("2d").drawImage(img, 0, 0, W, H); list.push(f); idle(next); };
+      img.onerror = () => { building = false; };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    })();
+  }
+  function lidsFromFrames(o) {
+    if (!frames || frames.vw !== innerWidth || frames.vh !== innerHeight) return false;
+    const f = Math.max(0, Math.min(1, o)) * LV, i = Math.min(LV - 1, Math.floor(f)), t = f - i;
+    // a cross-fade of the two nearest openings: (1 - t) of one plus t of the other
+    lg.globalCompositeOperation = "copy"; lg.globalAlpha = 1 - t; lg.drawImage(frames.list[i], 0, 0);
+    if (t > 0.001) { lg.globalCompositeOperation = "lighter"; lg.globalAlpha = t; lg.drawImage(frames.list[i + 1], 0, 0); }
+    if (!cvOn) { lidsCv.style.display = "block"; lidsSvg.style.visibility = "hidden"; cvOn = true; }
+    return true;
+  }
+  function lidsReal(o) {
+    drawLidShapes(o, $);
+    if (cvOn) { lidsSvg.style.visibility = ""; lidsCv.style.display = "none"; cvOn = false; }
+  }
+  setTimeout(buildFrames, 1800);
+  addEventListener("resize", () => { frames = null; building = false; setTimeout(buildFrames, 800); });
   // screen pixels per viewBox unit (the SVGs fill the screen with "slice")
   let vbScale = 1; const vbFit = () => vbScale = Math.max(innerWidth / 1540, innerHeight / 963);
   vbFit(); addEventListener("resize", () => { vbFit(); lastO = -1; lastL = { x: 1e9, y: 0 }; });
@@ -738,9 +785,10 @@
     if (entering) return;
     // enter: the kraken rolls its eye back. The iris turns up under the upper lid, leaving the dark
     // eyeball, the lids droop a little, and the scene fades into the thesis
-    entering = true; dilateTarget = 0.8; openTarget = open; blinkT = null;
+    entering = true; dilateTarget = 0.8; openTarget = open; blinkT = null; lidsReal(lastO < 0 ? open : lastO);
     lookTarget = { x: 30, y: -440 };
     ke.classList.add("gone"); document.body.classList.add("in"); window.keEntered = true;
+    dispatchEvent(new Event("ke-enter"));
     // scale(7) over 2.8s on cubic-bezier(.65,0,.6,.9), the same curve the transition used
     const bz = (x1, y1, x2, y2) => t => { let u = t;
       for (let k = 0; k < 8; k++) { const x = 3*x1*u*(1-u)**2 + 3*x2*u*u*(1-u) + u**3 - t,
@@ -781,7 +829,11 @@
       if (blinkT.double && t > 1700) o = Math.min(o, blinkCurve(t - 1700));
       if (t > (blinkT.double ? 3300 : 1600)) blinkT = null;
     }
-    if (Math.abs(o - lastO) > 0.0004) { drawLids(o); lastO = o; }
+    if (Math.abs(o - lastO) > 0.0004) {
+      drawOpening(o);
+      if (!(blinkT && lidsFromFrames(o))) lidsReal(o);
+      lastO = o;
+    } else if (!blinkT && cvOn) lidsReal(o);
     // eye movement: quick, like a saccade, then settles
     const k = 1 - Math.pow(entering ? 0.2 : 0.0004, dt / 1000);
     look.x += (lookTarget.x - look.x) * k; look.y += (lookTarget.y - look.y) * k;
@@ -835,9 +887,16 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
   let links = [];
   try { links = await (await fetch(`pages/links.json?v=${V}`)).json(); } catch (e) {}
   const pages = [];
+  const pageImgs = [];
+  function loadPages() {
+    if (loadPages.done) return; loadPages.done = true;
+    pageImgs.forEach((img, k) => { img.src = `pages/p${k + 1}.webp?v=${V}`; if (k < 2) img.decode().catch(() => {}); });
+  }
+  if (window.keEntered) setTimeout(loadPages); else addEventListener("ke-enter", loadPages);
   for (let i = 1; i <= N; i++) {
     const pg = document.createElement("div"); pg.className = "page"; pg.id = "p" + i;
-    const img = new Image(); img.src = `pages/p${i}.webp?v=${V}`; img.alt = `Page ${i}`; img.loading = "eager"; img.decoding = "async"; if (i <= 2) img.decode().catch(() => {});
+    // the pages load once the eye is clicked, during the zoom, so the intro has the computer to itself
+    const img = new Image(); img.alt = `Page ${i}`; img.loading = "eager"; img.decoding = "async"; pageImgs.push(img);
     pg.appendChild(img);
     for (const l of links[i - 1] || []) {
       const a = document.createElement("a");
