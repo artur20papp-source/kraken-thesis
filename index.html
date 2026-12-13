@@ -572,7 +572,7 @@
     im.src = "img/intro_caustic.webp";
     const t0 = performance.now();
     function draw(now) {
-      if (window.keEntered) return;
+      if (window.keEntered || document.body.classList.contains("lite")) return;
       const ta = ((now - t0) / 26000) % 1, tb = ((now - t0) / 34000) % 1;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
       g.globalAlpha = .09; pa.setTransform(new DOMMatrix([dpr, 0, 0, dpr, (ta * 900 - 900) * dpr, (ta * 560 - 560) * dpr]));
@@ -636,7 +636,7 @@
         g.beginPath(); g.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.28, 0, 6.283); g.fill();
       }
       g.globalAlpha = 1;
-      if (!window.keEntered) requestAnimationFrame(tick); else g.clearRect(0, 0, cv.width, cv.height);
+      if (!window.keEntered && !document.body.classList.contains("lite")) requestAnimationFrame(tick); else g.clearRect(0, 0, cv.width, cv.height);
     }
     requestAnimationFrame(tick);
   })();
@@ -789,6 +789,21 @@
     if (!eyeDone) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // a safety net for slow computers: the full scene stays unless this machine really can't keep up.
+  // After the start, 90 frames are timed while the page is in view; if the typical frame takes over 25 ms
+  // (under 40 frames a second), the underwater effects are dropped, as on phones, and the eye stays
+  if (!document.body.classList.contains("lite")) setTimeout(function probe() {
+    if (window.keEntered) return;
+    if (document.hidden) return setTimeout(probe, 1000);
+    const d = []; let p = performance.now();
+    (function f(t) { d.push(t - p); p = t;
+      if (document.hidden) return setTimeout(probe, 1000);
+      if (d.length < 90) return requestAnimationFrame(f);
+      d.sort((a, b) => a - b);
+      if (d[45] > 25 && !window.keEntered) document.body.classList.add("lite");
+    })(p);
+  }, 2500);
 })();
 </script>
 
