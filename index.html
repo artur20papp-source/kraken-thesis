@@ -250,6 +250,9 @@
   .tip button { flex: none; width: 15px; height: 15px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff;
                 font-size: 8px; line-height: 15px; cursor: pointer; padding: 0; }
   .tip button:hover { background: rgba(255,255,255,.3); }
+  /* a bubble above its area, pointing down */
+  .tip.up { margin-top: -9px; transform: translate(-50%, calc(-100% - 14px)); } .tip.up.in { transform: translate(-50%, -100%); }
+  .tip.up::before { top: auto; bottom: -4px; }
   .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 </style>
 </head>
@@ -842,8 +845,8 @@ const V = 15;
     // page 2, introduction: each product named in the text shows the product
     { page: 2, x: .2809, y: .1351, w: .0498, h: .017, panel: openUUV, tip: "uuv" },
     // page 2: the two markets beyond defence each show the products Kraken sells into them
-    { page: 2, x: .3184, y: .2005, w: .1205, h: .017, render: el => products(el, "offshore"), tip: "markets" },
-    { page: 2, x: .575, y: .2005, w: .1113, h: .017, render: el => products(el, "ocean"), tip: "markets" },
+    { page: 2, x: .3184, y: .2005, w: .1205, h: .017, render: el => products(el, "offshore"), tip: "offshore" },
+    { page: 2, x: .575, y: .2005, w: .1113, h: .017, render: el => products(el, "ocean"), tip: "ocean" },
     // page 7: the 12.7x multiple, in the text and in the table, shows what the banks expect
     { page: 7, x: .6942, y: .2779, w: .0847, h: .0172, render: banks, tip: "banks" },
     { page: 7, x: .1009, y: .4812, w: .785, h: .0166, render: banks, tip: "banks" },
@@ -869,7 +872,8 @@ const V = 15;
   const TIPS = [
     { id: "price", page: 1, x: .5688, y: .268, text: "Hover to see the share price chart" },
     { id: "uuv", page: 2, x: .3058, y: .152, text: "Click UUVs to see Kraken's systems inside an underwater drone" },
-    { id: "markets", page: 2, x: .3787, y: .2175, text: "Hover offshore energy or ocean science to see the products" },
+    { id: "offshore", page: 2, x: .3787, y: .2175, text: "Hover to see the offshore energy products" },
+    { id: "ocean", page: 2, x: .6307, y: .2005, up: true, text: "Hover to see the ocean science products" },
     { id: "map", page: 5, x: .378, y: .418, text: "Hover an accident on the map to read the news story" },
     { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
   ];
@@ -881,7 +885,7 @@ const V = 15;
     for (const t of TIPS) {
       if (seen.includes(t.id)) continue;
       const pg = document.getElementById("p" + t.page); if (!pg) continue;
-      const el = document.createElement("div"); el.className = "tip" + (t.x > .7 ? " r" : "");
+      const el = document.createElement("div"); el.className = "tip" + (t.x > .7 ? " r" : "") + (t.up ? " up" : "");
       el.style.left = t.x * 100 + "%"; el.style.top = t.y * 100 + "%";
       el.innerHTML = `<span></span><button aria-label="Close">\u2715</button>`; el.querySelector("span").textContent = t.text;
       el.querySelector("button").addEventListener("click", e => { e.stopPropagation(); close(t, el); });
@@ -1025,7 +1029,7 @@ const V = 15;
       { nm: "Sub-Bottom Imager (service)", by: "Kraken", tx: "Sees beneath the seabed in 3D, for example to check how deep cables are buried at Ørsted's Borkum Riffgrund 3 wind farm." },
       { nm: "Acoustic Corer (service)", by: "Kraken", tx: "Scans a 14 m-wide column of seabed more than 50 m deep for buried boulders before foundations go in." },
       { nm: "Subsea LiDAR", by: "Kraken", tx: "Lasers that build millimetre-accurate 3D models of underwater structures from more than 10 m away." },
-      { nm: "SL4n Nuclear LiDAR", by: "Kraken", tx: "The same laser scanning, used inside nuclear reactor pools during maintenance." },
+      { nm: "SL4n Nuclear LiDAR", by: "Kraken", tx: "Underwater laser scanning built for nuclear plants, used during reactor refuelling and maintenance." },
       { nm: "Mini-Ranger 2", by: "Sonardyne", tx: "Ship-mounted system that tracks up to 10 divers, ROVs or drones at once, up to 4,000 m away." } ] },
     ocean: { h: "Ocean science products", items: [
       { nm: "Tsunami Detection System", by: "Sonardyne", tx: "Sits on the deep seabed and sends an alarm when it detects the pressure change of a tsunami." },
