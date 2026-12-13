@@ -685,7 +685,8 @@
   vbFit(); addEventListener("resize", () => { vbFit(); lastO = -1; lastL = { x: 1e9, y: 0 }; });
 
   function blink(double) {
-    if (entering) return;
+    // a slow computer (see the safety net below) doesn't blink: redrawing the blurred lids is the heaviest part left
+    if (entering || document.body.classList.contains("slow")) return;
     const t0 = performance.now();
     blinkT = { t0, double };
   }
@@ -792,7 +793,8 @@
 
   // a safety net for slow computers: the full scene stays unless this machine really can't keep up.
   // After the start, 90 frames are timed while the page is in view; if the typical frame takes over 25 ms
-  // (under 40 frames a second), the underwater effects are dropped, as on phones, and the eye stays
+  // (under 40 frames a second), the underwater effects are dropped, as on phones, the eye stops blinking,
+  // and the eye itself stays
   if (!document.body.classList.contains("lite")) setTimeout(function probe() {
     if (window.keEntered) return;
     if (document.hidden) return setTimeout(probe, 1000);
@@ -801,7 +803,7 @@
       if (document.hidden) return setTimeout(probe, 1000);
       if (d.length < 90) return requestAnimationFrame(f);
       d.sort((a, b) => a - b);
-      if (d[45] > 25 && !window.keEntered) document.body.classList.add("lite");
+      if (d[45] > 25 && !window.keEntered) document.body.classList.add("lite", "slow");
     })(p);
   }, 2500);
 })();
