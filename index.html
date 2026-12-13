@@ -908,9 +908,9 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
     { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
   ];
   function tips() {
-    let seen = []; try { seen = JSON.parse(localStorage.getItem("tipsClosed.v3") || "[]"); } catch (e) {}
+    let seen = []; try { seen = JSON.parse(localStorage.getItem("tipsClosed.v4") || "[]"); } catch (e) {}
     const close = (t, el) => { el.classList.remove("in"); setTimeout(() => el.remove(), 300);
-      if (!seen.includes(t.id)) { seen.push(t.id); try { localStorage.setItem("tipsClosed.v3", JSON.stringify(seen)); } catch (e) {} } };
+      if (!seen.includes(t.id)) { seen.push(t.id); try { localStorage.setItem("tipsClosed.v4", JSON.stringify(seen)); } catch (e) {} } };
     const rd = document.getElementById("reader"), pending = [];
     for (const t of TIPS) {
       if (seen.includes(t.id)) continue;
@@ -937,8 +937,10 @@ document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?
       hots.forEach(h => {
         h.addEventListener("click", used);
         if (h.classList.contains("click")) return;
-        let tm; h.addEventListener("pointerenter", () => { clearTimeout(tm); tm = setTimeout(used, 800); });
-        h.addEventListener("pointerleave", () => clearTimeout(tm));
+        // the mouse must really move over the area: one that only sits there while the page slides or
+        // scrolls under it (as after clicking the eye) doesn't count
+        let tm = 0; h.addEventListener("pointermove", e => { if (!tm && (e.movementX || e.movementY)) tm = setTimeout(used, 800); });
+        h.addEventListener("pointerleave", () => { clearTimeout(tm); tm = 0; });
       });
     }
     // a bubble appears once the reader is open and its spot is in the middle half of the screen
