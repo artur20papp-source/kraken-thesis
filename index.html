@@ -286,12 +286,13 @@
     .note::after { display: none; }
     .pop { max-width: calc(100vw - 16px); max-height: calc(100vh - 70px); overflow-y: auto; }
     .pop .prod { grid-template-columns: 1fr; }
-    .tip { max-width: calc(100vw - 40px); }
+    .tip { max-width: calc(100vw - 40px); font-size: 8px; padding: 3px 3px 3px 7px; gap: 4px; border-radius: 5px; margin-top: 6px; }
+    .tip::before, .tip.span::after { width: 6px; height: 6px; margin-left: -3px; top: -3px; }
     .side { top: 58px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
     .pop .win-view iframe { width: 100%; height: 100%; transform: none; }
     .side-x { width: 28px; height: 28px; top: 8px; right: 8px; }
     .side-x svg { width: 9px; height: 9px; }
-    .tip button { width: 22px; height: 22px; line-height: 22px; font-size: 9px; }
+    .tip button { width: 14px; height: 14px; line-height: 14px; font-size: 7px; }
   }
   .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 </style>
