@@ -81,6 +81,9 @@
   /* the simpler phone intro: no light rays, caustics, particles, water tint, glow or drift */
   .lite .ke-rays, .lite .ke-caus-wrap, .lite .ke-water, .lite .ke-haze, .lite .ke-glow, .lite .ke-particles { display: none; }
   .lite .ke svg { animation: none; transform: scale(1.02); will-change: auto; }
+  /* a slow computer keeps half the water: the tint, haze, particles and drift; the three heaviest
+     layers (light rays, caustics, glow) go */
+  .slow .ke-rays, .slow .ke-caus-wrap, .slow .ke-glow { display: none; }
 
   .ke-title { position: absolute; top: 26px; left: 0; right: 0; text-align: center; pointer-events: none;
               font-size: 13px; letter-spacing: .5em; font-weight: 600; color: #e9e6ef; }
@@ -308,6 +311,7 @@
 <body>
 <script>
   // phones and tablets get a simpler intro: the eye, without the underwater effects around it
+  if (/[?&]slow\b/.test(location.search)) document.body.classList.add("slow");
   if (matchMedia("(pointer: coarse)").matches || innerWidth <= 640) {
     document.body.classList.add("lite");
     addEventListener("DOMContentLoaded", () => { const h = document.querySelector(".ke-hint"); if (h) h.textContent = "Tap the eye"; });
@@ -574,9 +578,7 @@
     im.src = "img/intro_caustic.webp";
     const t0 = performance.now();
     function draw(now) {
-      if (window.keEntered || document.body.classList.contains("lite")) return;
-      // a slow computer: drawn at 30 frames a second, at normal pixel density (it moves under a pixel a frame)
-      if (slow()) { if (dpr !== 1) size(); if (n++ & 1) return requestAnimationFrame(draw); }
+      if (window.keEntered || document.body.classList.contains("lite") || slow()) return;
       const ta = ((now - t0) / 26000) % 1, tb = ((now - t0) / 34000) % 1;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
       g.globalAlpha = .09; pa.setTransform(new DOMMatrix([dpr, 0, 0, dpr, (ta * 900 - 900) * dpr, (ta * 560 - 560) * dpr]));
@@ -759,8 +761,11 @@
   let eyeDone = false, freezeAt = Infinity;
 
   let last = performance.now(), lastO = -1, lastL = { x: 1e9, y: 0 }, lastD = -1;
+  let fn = 0;
   function frame(now) {
     if (now > freezeAt) return;
+    // a slow computer: the eye is updated 30 times a second
+    if (document.body.classList.contains("slow") && !entering && (fn++ & 1)) { if (!eyeDone) requestAnimationFrame(frame); return; }
     const dt = Math.min(50, now - last); last = now;
     // openness: the eye opens slowly at first load, then blinks follow the blink curve
     open += (openTarget - open) * (1 - Math.pow(0.0025, dt / 1000));
@@ -799,8 +804,8 @@
 
   // a safety net for slow computers: the full scene stays unless this machine really can't keep up.
   // After the start, 90 frames are timed while the page is in view; if the typical frame takes over 25 ms
-  // (under 40 frames a second), the water stays but its two canvases are drawn at half the rate, and the
-  // eye stops blinking
+  // (under 40 frames a second): everything runs at 30 frames a second, the eye stops blinking, and half the
+  // water effects go (see .slow in the styles)
   if (!document.body.classList.contains("lite")) setTimeout(function probe() {
     if (window.keEntered) return;
     if (document.hidden) return setTimeout(probe, 1000);
