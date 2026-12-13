@@ -185,6 +185,14 @@
   .pop svg { display: block; width: 100%; height: 170px; overflow: visible; margin-top: 22px; }
   .pop .meta { display: flex; justify-content: space-between; margin-top: 8px; color: #71717a; font-size: 11px; }
   .pop .src { margin-top: 8px; color: #a1a1aa; font-size: 10px; }
+  .pop .prod { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .pop .prod.one { grid-template-columns: 1fr; }
+  .pop .pr { padding: 7px 0; border-top: 1px solid rgba(34,20,50,.08); }
+  .pop .pr-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pop .pr-nm { font-size: 12.5px; font-weight: 600; color: #111; }
+  .pop .pr-by { flex: none; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; }
+  .pop .pr-by.k { background: #3a2257; color: #fff; } .pop .pr-by.s { background: rgba(132,86,188,.14); color: #53317b; }
+  .pop .pr-tx { margin-top: 2px; font-size: 11.5px; line-height: 1.4; color: #52525b; }
 
 
   /* ---------- side panel: slides in from the right, Baldwin's small round x closes it ---------- */
@@ -830,14 +838,17 @@ const V = 15;
   ];
   const HOT = [
     // page 1: price, price target and upside all open the share price chart
-    { page: 1, x: .355, y: .207, w: .4275, h: .061, render: priceChart },
+    { page: 1, x: .355, y: .207, w: .4275, h: .061, render: priceChart, tip: "price" },
     // page 2, introduction: each product named in the text shows the product
-    { page: 2, x: .2809, y: .1351, w: .0498, h: .017, panel: openUUV },
+    { page: 2, x: .2809, y: .1351, w: .0498, h: .017, panel: openUUV, tip: "uuv" },
+    // page 2: the two markets beyond defence each show the products Kraken sells into them
+    { page: 2, x: .3184, y: .2005, w: .1205, h: .017, render: el => products(el, "offshore"), tip: "markets" },
+    { page: 2, x: .575, y: .2005, w: .1113, h: .017, render: el => products(el, "ocean"), tip: "markets" },
     // page 7: the 12.7x multiple, in the text and in the table, shows what the banks expect
-    { page: 7, x: .6942, y: .2779, w: .0847, h: .0172, render: banks },
-    { page: 7, x: .1009, y: .4812, w: .785, h: .0166, render: banks },
+    { page: 7, x: .6942, y: .2779, w: .0847, h: .0172, render: banks, tip: "banks" },
+    { page: 7, x: .1009, y: .4812, w: .785, h: .0166, render: banks, tip: "banks" },
     // page 5, Exhibit 10: each attack on the map opens a window onto the news story
-    ...NEWS.map(n => ({ page: 5, ...n.at, beside: true, render: el => news(el, n) }))
+    ...NEWS.map(n => ({ page: 5, ...n.at, beside: true, render: el => news(el, n), tip: "map" }))
   ];
   // wait for the reader to build its pages, then lay the hotspots on them
   const wait = setInterval(() => {
@@ -845,6 +856,7 @@ const V = 15;
     for (const h of HOT) {
       const el = document.createElement("div"); el.className = "hot" + (h.panel ? " click" : "") + (h.beside ? " beside" : "");
       Object.assign(el.style, { left: h.x * 100 + "%", top: h.y * 100 + "%", width: h.w * 100 + "%", height: h.h * 100 + "%" });
+      if (h.tip) el.dataset.tip = h.tip;
       document.getElementById("p" + h.page).appendChild(el);
       if (h.panel) { el.addEventListener("click", () => h.panel()); continue; }   // opens a side panel instead of a pop-up
       el.addEventListener("pointerenter", () => show(h, el));
@@ -857,6 +869,7 @@ const V = 15;
   const TIPS = [
     { id: "price", page: 1, x: .5688, y: .268, text: "Hover to see the share price chart" },
     { id: "uuv", page: 2, x: .3058, y: .152, text: "Click UUVs to see Kraken's systems inside an underwater drone" },
+    { id: "markets", page: 2, x: .3787, y: .2175, text: "Hover offshore energy or ocean science to see the products" },
     { id: "map", page: 5, x: .378, y: .418, text: "Hover an accident on the map to read the news story" },
     { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
   ];
@@ -877,7 +890,7 @@ const V = 15;
       const s = document.createElement("i"); s.className = "tip-at"; s.style.top = t.y * 100 + "%"; pg.appendChild(s);
       pending.push({ s, el });
       // using the area also dismisses its bubble
-      const hots = [...pg.querySelectorAll(".hot")].filter(h => t.id === "map" ? h.classList.contains("beside") : !h.classList.contains("beside"));
+      const hots = [...pg.querySelectorAll(`.hot[data-tip="${t.id}"]`)];
       hots.forEach(h => h.addEventListener(h.classList.contains("click") ? "click" : "pointerenter", () => el.isConnected && el.classList.contains("in") && close(t, el)));
     }
     // a bubble appears once the reader is open and its spot is in the middle half of the screen
@@ -1002,6 +1015,30 @@ const V = 15;
     });
     sideIn.scrollTop = 0;
     requestAnimationFrame(() => side.classList.add("on"));
+  }
+
+  // ---------- the products beyond the UUV, by market ----------
+  const PRODUCTS = {
+    offshore: { h: "Offshore energy products", items: [
+      { nm: "KATFISH", by: "Kraken", tx: "A sonar towed behind a ship that maps the seabed at up to 2 x 2 cm, steadying itself with moving fins." },
+      { nm: "USV LARS", by: "Kraken", tx: "Launches and recovers KATFISH from uncrewed surface boats, with no crew on board." },
+      { nm: "Sub-Bottom Imager (service)", by: "Kraken", tx: "Sees beneath the seabed in 3D, for example to check how deep cables are buried at Ørsted's Borkum Riffgrund 3 wind farm." },
+      { nm: "Acoustic Corer (service)", by: "Kraken", tx: "Scans a 14 m-wide column of seabed more than 50 m deep for buried boulders before foundations go in." },
+      { nm: "Subsea LiDAR", by: "Kraken", tx: "Lasers that build millimetre-accurate 3D models of underwater structures from more than 10 m away." },
+      { nm: "SL4n Nuclear LiDAR", by: "Kraken", tx: "The same laser scanning, used inside nuclear reactor pools during maintenance." },
+      { nm: "Mini-Ranger 2", by: "Sonardyne", tx: "Ship-mounted system that tracks up to 10 divers, ROVs or drones at once, up to 4,000 m away." } ] },
+    ocean: { h: "Ocean science products", items: [
+      { nm: "Tsunami Detection System", by: "Sonardyne", tx: "Sits on the deep seabed and sends an alarm when it detects the pressure change of a tsunami." },
+      { nm: "Fetch AZA", by: "Sonardyne", tx: "Long-life seabed sensor that records water pressure and recalibrates itself." },
+      { nm: "Origin ADCPs", by: "Sonardyne", tx: "Measure ocean currents from the seabed." } ] }
+  };
+  function products(el, k) {
+    const g = PRODUCTS[k], two = g.items.length > 4; el.style.width = two ? "min(600px, calc(100vw - 20px))" : "400px";
+    el.innerHTML = `<h4>${g.h}</h4><div class="prod${two ? "" : " one"}">${g.items.map(p => `<div class="pr">
+        <div class="pr-hd"><span class="pr-nm"></span><span class="pr-by ${p.by === "Kraken" ? "k" : "s"}">${p.by}</span></div>
+        <div class="pr-tx"></div></div>`).join("")}</div>
+      <div class="src">Source: Kraken Robotics and Sonardyne product brochures</div>`;
+    el.querySelectorAll(".pr").forEach((r, i) => { r.querySelector(".pr-nm").textContent = g.items[i].nm; r.querySelector(".pr-tx").textContent = g.items[i].tx; });
   }
 
   // ---------- the banks' price targets against mine ----------

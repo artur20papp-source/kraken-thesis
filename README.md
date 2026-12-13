@@ -13,6 +13,7 @@ An interactive version of my investment thesis on Kraken Robotics.
 - **Pop-ups:**
   - Page 1: hover the price, price target or upside for the share price chart (1M to 5Y).
   - Page 2: click "UUVs" for a panel with the technologies Kraken supplies inside a UUV.
+  - Page 2: hover "offshore energy" or "ocean science" for the products Kraken sells into each market.
   - Page 7: hover the 12.7x multiple for the banks' price targets.
 
 ## Files
