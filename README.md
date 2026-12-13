@@ -10,10 +10,13 @@ An interactive version of my investment thesis on Kraken Robotics.
 
 - **Start screen:** a kraken's eye. Click it to enter.
 - **The thesis:** all 9 pages, scrolled like a PDF. Source links work, and the PDF can be downloaded from the top bar.
+- **Notes:** the Notes button shows my notes beside the pages.
+- **Phone:** the site also works on a phone.
 - **Pop-ups:**
   - Page 1: hover the price, price target or upside for the share price chart (1M to 5Y).
   - Page 2: click "UUVs" for a panel with the technologies Kraken supplies inside a UUV.
   - Page 2: hover "offshore energy" or "ocean science" for the products Kraken sells into each market.
+  - Page 5: hover an accident on the map to read the news story.
   - Page 7: hover the 12.7x multiple for the banks' price targets.
 
 ## Files
@@ -28,7 +31,7 @@ An interactive version of my investment thesis on Kraken Robotics.
 
 - Share prices: Yahoo Finance (PNG.V)
 - Bank targets: MarketBeat, StockAnalysis (as of 25 Nov 2026)
-- UUV graphic: Kraken Robotics, recoloured
+- UUV graphic: Kraken Robotics, recolored
 
 The thesis lists all its other sources in Appendix D.
 
