@@ -253,6 +253,8 @@
   /* a bubble above its area, pointing down */
   .tip.up { margin-top: -9px; transform: translate(-50%, calc(-100% - 14px)); } .tip.up.in { transform: translate(-50%, -100%); }
   .tip.up::before { top: auto; bottom: -4px; }
+  /* a bubble that opens to the right of its arrow */
+  .tip.l { transform: translate(-20%, 14px); } .tip.l.in { transform: translate(-20%, 0); } .tip.l::before { left: 20%; }
   .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 </style>
 </head>
@@ -845,8 +847,8 @@ const V = 15;
     // page 2, introduction: each product named in the text shows the product
     { page: 2, x: .2809, y: .1351, w: .0498, h: .017, panel: openUUV, tip: "uuv" },
     // page 2: the two markets beyond defence each show the products Kraken sells into them
-    { page: 2, x: .3184, y: .2005, w: .1205, h: .017, render: el => products(el, "offshore"), tip: "offshore" },
-    { page: 2, x: .575, y: .2005, w: .1113, h: .017, render: el => products(el, "ocean"), tip: "ocean" },
+    { page: 2, x: .3184, y: .2005, w: .1205, h: .017, render: el => products(el, "offshore"), tip: "markets" },
+    { page: 2, x: .575, y: .2005, w: .1113, h: .017, render: el => products(el, "ocean"), tip: "markets" },
     // page 7: the 12.7x multiple, in the text and in the table, shows what the banks expect
     { page: 7, x: .6942, y: .2779, w: .0847, h: .0172, render: banks, tip: "banks" },
     { page: 7, x: .1009, y: .4812, w: .785, h: .0166, render: banks, tip: "banks" },
@@ -872,20 +874,19 @@ const V = 15;
   const TIPS = [
     { id: "price", page: 1, x: .5688, y: .268, text: "Hover to see the share price chart" },
     { id: "uuv", page: 2, x: .3058, y: .152, text: "Click UUVs to see Kraken's systems inside an underwater drone" },
-    { id: "offshore", page: 2, x: .3787, y: .2175, text: "Hover to see the offshore energy products" },
-    { id: "ocean", page: 2, x: .6307, y: .2005, up: true, text: "Hover to see the ocean science products" },
+    { id: "markets", page: 2, x: .3787, y: .2175, text: "Hover offshore energy or ocean science to see the products" },
     { id: "map", page: 5, x: .378, y: .418, text: "Hover an accident on the map to read the news story" },
     { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
   ];
   function tips() {
-    let seen = []; try { seen = JSON.parse(localStorage.getItem("tipsClosed") || "[]"); } catch (e) {}
+    let seen = []; try { seen = JSON.parse(localStorage.getItem("tipsClosed.v2") || "[]"); } catch (e) {}
     const close = (t, el) => { el.classList.remove("in"); setTimeout(() => el.remove(), 300);
-      if (!seen.includes(t.id)) { seen.push(t.id); try { localStorage.setItem("tipsClosed", JSON.stringify(seen)); } catch (e) {} } };
+      if (!seen.includes(t.id)) { seen.push(t.id); try { localStorage.setItem("tipsClosed.v2", JSON.stringify(seen)); } catch (e) {} } };
     const rd = document.getElementById("reader"), pending = [];
     for (const t of TIPS) {
       if (seen.includes(t.id)) continue;
       const pg = document.getElementById("p" + t.page); if (!pg) continue;
-      const el = document.createElement("div"); el.className = "tip" + (t.x > .7 ? " r" : "") + (t.up ? " up" : "");
+      const el = document.createElement("div"); el.className = "tip" + (t.x > .7 || t.right ? " r" : "") + (t.up ? " up" : "") + (t.left ? " l" : "");
       el.style.left = t.x * 100 + "%"; el.style.top = t.y * 100 + "%";
       el.innerHTML = `<span></span><button aria-label="Close">\u2715</button>`; el.querySelector("span").textContent = t.text;
       el.querySelector("button").addEventListener("click", e => { e.stopPropagation(); close(t, el); });
