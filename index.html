@@ -579,6 +579,7 @@
     const t0 = performance.now();
     function draw(now) {
       if (window.keEntered || document.body.classList.contains("lite") || slow()) return;
+      if (n++ & 1) return requestAnimationFrame(draw);       // 30 frames a second
       const ta = ((now - t0) / 26000) % 1, tb = ((now - t0) / 34000) % 1;
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
       g.globalAlpha = .09; pa.setTransform(new DOMMatrix([dpr, 0, 0, dpr, (ta * 900 - 900) * dpr, (ta * 560 - 560) * dpr]));
@@ -622,7 +623,8 @@
     const bub = setInterval(() => { if (window.keEntered) return clearInterval(bub); if (rnd() < 0.6) newBubble(); }, 5000);
     let last = performance.now();
     function tick(now) {
-      if (slow()) { if (dpr !== 1) size(); if (n++ & 1) return requestAnimationFrame(tick); }
+      if (slow() && dpr !== 1) size();
+      if (n++ & 1) return requestAnimationFrame(tick);       // 30 frames a second
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       g.clearRect(0, 0, w, h);
       for (const s of specks) {
@@ -744,7 +746,9 @@
         dx = 3*x1*(1-u)**2 + 6*(x2-x1)*u*(1-u) + 3*(1-x2)*u*u; if (Math.abs(x) < 1e-5 || !dx) break; u -= x / dx; }
       return 3*y1*u*(1-u)**2 + 3*y2*u*u*(1-u) + u**3; };
     const ease = bz(.65, 0, .6, .9), z0 = performance.now();
+    let zn = 0;
     (function zoom(now) { const t = Math.min(1, (now - z0) / 2800);
+      if (zn++ & 1 && t < 1) return requestAnimationFrame(zoom);   // 30 frames a second
       ke.style.transform = `scale(${1 + 6 * ease(t)})`; if (t < 1 && !eyeDone) requestAnimationFrame(zoom); })(z0);
     // once the roll is mostly done, freeze the eye's drawing: from here the zoom only scales a finished
     // picture, instead of redrawing the whole eye at many times its size every frame
@@ -764,8 +768,8 @@
   let fn = 0;
   function frame(now) {
     if (now > freezeAt) return;
-    // a slow computer: the eye is updated 30 times a second
-    if (document.body.classList.contains("slow") && !entering && (fn++ & 1)) { if (!eyeDone) requestAnimationFrame(frame); return; }
+    // the whole intro runs at 30 frames a second, on every computer
+    if (fn++ & 1) { if (!eyeDone) requestAnimationFrame(frame); return; }
     const dt = Math.min(50, now - last); last = now;
     // openness: the eye opens slowly at first load, then blinks follow the blink curve
     open += (openTarget - open) * (1 - Math.pow(0.0025, dt / 1000));
@@ -804,7 +808,7 @@
 
   // a safety net for slow computers: the full scene stays unless this machine really can't keep up.
   // After the start, 90 frames are timed while the page is in view; if the typical frame takes over 25 ms
-  // (under 40 frames a second): everything runs at 30 frames a second, the eye stops blinking, and half the
+  // (under 40 frames a second): the eye stops blinking, and half the
   // water effects go (see .slow in the styles)
   if (!document.body.classList.contains("lite")) setTimeout(function probe() {
     if (window.keEntered) return;
