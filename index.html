@@ -65,10 +65,10 @@
   @keyframes ke-caus-b { to { transform: translate3d(-1200px, 760px, 0); } }
   /* shafts of light coming down through the water, slowly swaying */
   .ke-rays { position: absolute; left: -20%; right: -20%; top: -30%; height: 110%; pointer-events: none;
-             mix-blend-mode: screen; opacity: .3; filter: blur(22px); transform-origin: 50% 0;
-             background: repeating-linear-gradient(100deg, rgba(150,180,255,0) 0px, rgba(150,180,255,0) 70px,
-                         rgba(160,190,255,.09) 110px, rgba(150,180,255,0) 170px, rgba(150,180,255,0) 260px,
-                         rgba(180,160,255,.06) 300px, rgba(150,180,255,0) 360px);
+             mix-blend-mode: screen; opacity: .3; transform-origin: 50% 0;
+             /* the shafts' soft edges are baked into the gradient (it is the old stripes blurred by 22px, worked out
+                once), so phones don't have to blur a screen-sized layer on every frame */
+             background: repeating-linear-gradient(100deg, rgba(180,160,255,0.0087) 0px, rgba(180,160,255,0.0041) 12px, rgba(177,165,255,0.0019) 24px, rgba(165,182,255,0.0018) 36px, rgba(161,189,255,0.0042) 48px, rgba(160,190,255,0.0102) 60px, rgba(160,190,255,0.0207) 72px, rgba(160,190,255,0.0346) 84px, rgba(160,190,255,0.0483) 96px, rgba(160,190,255,0.0571) 108px, rgba(160,190,255,0.0578) 120px, rgba(160,190,255,0.0507) 132px, rgba(160,190,255,0.0388) 144px, rgba(160,190,255,0.0257) 156px, rgba(160,190,255,0.0146) 168px, rgba(160,190,255,0.0070) 180px, rgba(160,190,255,0.0028) 192px, rgba(161,188,255,0.0009) 204px, rgba(171,173,255,0.0005) 216px, rgba(179,161,255,0.0011) 228px, rgba(180,160,255,0.0032) 240px, rgba(180,160,255,0.0077) 252px, rgba(180,160,255,0.0152) 264px, rgba(180,160,255,0.0247) 276px, rgba(180,160,255,0.0335) 288px, rgba(180,160,255,0.0385) 300px, rgba(180,160,255,0.0381) 312px, rgba(180,160,255,0.0326) 324px, rgba(180,160,255,0.0244) 336px, rgba(180,160,255,0.0158) 348px, rgba(180,160,255,0.0087) 360px);
              -webkit-mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.4) 45%, transparent 80%);
                      mask: linear-gradient(180deg, #000 0%, rgba(0,0,0,.4) 45%, transparent 80%);
              animation: ke-rays 18s ease-in-out infinite; will-change: transform, opacity; }
@@ -296,6 +296,9 @@
   }
   .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 </style>
+<link rel="preload" as="image" href="img/intro_skin.webp">
+<link rel="preload" as="image" href="img/intro_iris.webp">
+<link rel="preload" as="image" href="img/intro_caustic.webp">
 </head>
 <body>
 
@@ -467,19 +470,9 @@
       <feComposite in="spec" in2="sk" operator="arithmetic" k1="0" k2=".10" k3="1" k4="0"/>
     </filter>
     <rect width="100%" height="100%" filter="url(#f)"/></svg>`;
-  rasterise(skinSvg, 2080, 1300, url => {
-    // drain the skin toward black once: saturation .3, then darken (as the old skinDark filter did)
-    const im = new Image(); im.onload = () => {
-      const c = document.createElement("canvas"); c.width = 2080; c.height = 1300; const g = c.getContext("2d");
-      g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-      for (let i = 0; i < a.length; i += 4) {
-        const r = a[i], gg = a[i + 1], b = a[i + 2], l = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-        a[i] = (l + (r - l) * 0.3) * 0.62; a[i + 1] = (l + (gg - l) * 0.3) * 0.62; a[i + 2] = (l + (b - l) * 0.3) * 0.66;
-      }
-      g.putImageData(d, 0, 0); $("skinImg").setAttribute("href", c.toDataURL("image/png"));
-    }; im.src = url;
-  });
-
+  // the skin, iris and caustics below are made by the code in this script, but rendered once ahead of time
+  // (img/intro_*.webp, the same pixels) so a phone doesn't spend seconds computing them on every visit
+  $("skinImg").setAttribute("href", "img/intro_skin.webp");
   function rasterise(svg, w, h, done) {
     const img = new Image();
     img.onload = () => {
@@ -491,7 +484,9 @@
   }
 
   // ---------- iris: painted once on a canvas (violet fibres, a gold ring round the pupil) ----------
-  (function paintIris() {
+  $("irisImg").setAttribute("href", "img/intro_iris.webp");
+  // how img/intro_iris.webp was painted:
+  false && (function paintIris() {
     const S = 640, R = S / 2, c = document.createElement("canvas"); c.width = c.height = S;
     const g = c.getContext("2d"), rnd = mulberry(7);
     g.translate(R, R);
@@ -546,9 +541,8 @@
         values="0 0 0 0 .72  0 0 0 0 .82  0 0 0 0 1  -9 0 0 0 1.15"/>
     </filter>
     <rect width="100%" height="100%" filter="url(#c)"/></svg>`;
-  rasterisePng(causSvg, 900, 560, url => {
-    $("causA").style.backgroundImage = `url(${url})`; $("causB").style.backgroundImage = `url(${url})`;
-  });
+  // (rendered from causSvg into img/intro_caustic.webp)
+  $("causA").style.backgroundImage = $("causB").style.backgroundImage = "url(img/intro_caustic.webp)";
   function rasterisePng(svg, w, h, done) {
     const img = new Image();
     img.onload = () => { const c = document.createElement("canvas"); c.width = w; c.height = h;
