@@ -74,6 +74,9 @@
                        50% { transform: skewX(5deg) translateX(40px); opacity: .34; } }
   /* marine snow and bubbles, drawn on a canvas */
   .ke-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* the simpler phone intro: no light rays, caustics, particles, water tint, glow or drift */
+  .lite .ke-rays, .lite .ke-caus-wrap, .lite .ke-water, .lite .ke-haze, .lite .ke-glow, .lite .ke-particles { display: none; }
+  .lite .ke svg { animation: none; transform: scale(1.02); will-change: auto; }
 
   .ke-title { position: absolute; top: 26px; left: 0; right: 0; text-align: center; pointer-events: none;
               font-size: 13px; letter-spacing: .5em; font-weight: 600; color: #e9e6ef; }
@@ -299,6 +302,13 @@
 <link rel="preload" as="image" href="img/intro_caustic.webp">
 </head>
 <body>
+<script>
+  // phones and tablets get a simpler intro: the eye, without the underwater effects around it
+  if (matchMedia("(pointer: coarse)").matches || innerWidth <= 640) {
+    document.body.classList.add("lite");
+    addEventListener("DOMContentLoaded", () => { const h = document.querySelector(".ke-hint"); if (h) h.textContent = "Tap the eye"; });
+  }
+</script>
 
 <div class="blackout"></div>
 <div class="pop" id="pop"></div>
@@ -551,7 +561,7 @@
     <rect width="100%" height="100%" filter="url(#c)"/></svg>`;
   // (rendered from causSvg into img/intro_caustic.webp). Two copies drift against each other, as before:
   // one at 900x560 moving down-right over 26s at 9%, one stretched to 1200x760 moving down-left over 34s at 6%
-  (function caustics() {
+  if (!document.body.classList.contains("lite")) (function caustics() {
     const cv = $("caus"), g = cv.getContext("2d"), im = new Image(); let pa, pb, w, h, dpr;
     const size = () => { dpr = Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); };
@@ -579,7 +589,7 @@
 
   // marine snow drifting in the current, some specks close and out of focus; now and then a few
   // bubbles rise past
-  (function snow() {
+  if (!document.body.classList.contains("lite")) (function snow() {
     const cv = $("snow"), g = cv.getContext("2d");
     let w, h, dpr;
     function size() { dpr = Math.min(1.5, devicePixelRatio || 1); w = cv.clientWidth; h = cv.clientHeight;
