@@ -17,8 +17,9 @@
             transform-origin: 50% 50%; will-change: transform; }
   .ke { will-change: transform, opacity; }
   .ke-gloss { position: absolute; inset: 0; pointer-events: none; will-change: transform; }
-  .ke.gone { visibility: hidden; transform: scale(7);
-            transition: transform 2.8s cubic-bezier(.65,0,.6,.9), visibility 0s linear 1.55s; }
+  /* the zoom itself (scale 1 to 7) is driven from script: as a CSS transition, Chrome re-draws the eye at the
+     animation's largest size when it starts, which stalls the first frames and shows half-drawn squares */
+  .ke.gone { visibility: hidden; transition: visibility 0s linear 1.55s; }
   /* the blackout sits outside the zooming eye, so whatever the browser does with the huge scaled layer
      is always hidden behind solid black before the thesis rolls in */
   .blackout { position: fixed; inset: 0; z-index: 15; background: #000; opacity: 0; pointer-events: none; }
@@ -627,6 +628,14 @@
     entering = true; dilateTarget = 0.8; openTarget = open; blinkT = null;
     lookTarget = { x: 30, y: -440 };
     ke.classList.add("gone"); document.body.classList.add("in"); window.keEntered = true;
+    // scale(7) over 2.8s on cubic-bezier(.65,0,.6,.9), the same curve the transition used
+    const bz = (x1, y1, x2, y2) => t => { let u = t;
+      for (let k = 0; k < 8; k++) { const x = 3*x1*u*(1-u)**2 + 3*x2*u*u*(1-u) + u**3 - t,
+        dx = 3*x1*(1-u)**2 + 6*(x2-x1)*u*(1-u) + 3*(1-x2)*u*u; if (Math.abs(x) < 1e-5 || !dx) break; u -= x / dx; }
+      return 3*y1*u*(1-u)**2 + 3*y2*u*u*(1-u) + u**3; };
+    const ease = bz(.65, 0, .6, .9), z0 = performance.now();
+    (function zoom(now) { const t = Math.min(1, (now - z0) / 2800);
+      ke.style.transform = `scale(${1 + 6 * ease(t)})`; if (t < 1 && !eyeDone) requestAnimationFrame(zoom); })(z0);
     // once the roll is mostly done, freeze the eye's drawing: from here the zoom only scales a finished
     // picture, instead of redrawing the whole eye at many times its size every frame
     freezeAt = performance.now() + 1250;
