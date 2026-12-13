@@ -239,19 +239,18 @@
   .tech .row.sel .tx { grid-template-rows: 1fr; } .tech .row.sel .tx > div { padding-top: 6px; }
   .side .src { margin-top: 12px; color: #a1a1aa; font-size: 10px; }
   .hot.click { cursor: pointer; }
-  .tip { position: absolute; z-index: 4; transform: translate(-50%, 14px); margin-top: 9px; display: flex; align-items: center; gap: 6px;
+  .tip { position: absolute; z-index: 4; transform: translate(calc(var(--f, .5) * -100%), 14px); margin-top: 9px; display: flex; align-items: center; gap: 6px;
          max-width: 340px; width: max-content; padding: 5px 5px 5px 9px; border-radius: 7px; background: #3a2257; color: #fff;
          font: 500 10.5px/1.3 'Hanken Grotesk', Arial, sans-serif; box-shadow: 0 5px 16px rgba(34,20,50,.26);
          opacity: 0; pointer-events: none; transition: opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
-  .tip.in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-  .tip::before { content: ""; position: absolute; left: 50%; top: -4px; width: 8px; height: 8px; margin-left: -4px;
+  .tip.in { opacity: 1; transform: translate(calc(var(--f, .5) * -100%), 0); pointer-events: auto; }
+  .tip::before { content: ""; position: absolute; left: calc(var(--f, .5) * 100%); top: -4px; width: 8px; height: 8px; margin-left: -4px;
                  background: #3a2257; transform: rotate(45deg); border-radius: 2px; }
-  .tip.r { transform: translate(-80%, 14px); } .tip.r.in { transform: translate(-80%, 0); } .tip.r::before { left: 80%; }
   .tip button { flex: none; width: 15px; height: 15px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff;
                 font-size: 8px; line-height: 15px; cursor: pointer; padding: 0; }
   .tip button:hover { background: rgba(255,255,255,.3); }
   /* a bubble above its area, pointing down */
-  .tip.up { margin-top: -9px; transform: translate(-50%, calc(-100% - 14px)); } .tip.up.in { transform: translate(-50%, -100%); }
+  .tip.up { margin-top: -9px; transform: translate(calc(var(--f, .5) * -100%), calc(-100% - 14px)); } .tip.up.in { transform: translate(calc(var(--f, .5) * -100%), -100%); }
   .tip.up::before { top: auto; bottom: -4px; }
   .tip.span { transform: translate(-50%, 14px); max-width: none; white-space: nowrap; min-width: calc(var(--d, 0px) + 70px);
               justify-content: center; box-sizing: border-box; }
@@ -260,7 +259,25 @@
   .tip.span::after { content: ""; position: absolute; left: calc(50% + var(--d, 0px) / 2); top: -4px; width: 8px; height: 8px; margin-left: -4px;
                      background: #3a2257; transform: rotate(45deg); border-radius: 2px; }
   /* a bubble that opens to the right of its arrow */
-  .tip.l { transform: translate(-20%, 14px); } .tip.l.in { transform: translate(-20%, 0); } .tip.l::before { left: 20%; }
+
+  @media (max-width: 640px) {
+    .bar { height: 50px; padding: 0 8px; }
+    .bar .count, .bar-title span { display: none; }
+    .bar-title { font-size: 11px; letter-spacing: .34em; }
+    .group { gap: 5px; }
+    .btn { height: 30px; min-width: 30px; padding: 0 9px; font-size: 11.5px; }
+    .pages, body.notes .pages { width: calc(100vw - 16px); padding: 62px 0 40px; gap: 12px; }
+    .note { width: auto; padding: 11px 13px 12px; z-index: 6; background: rgba(255,255,255,.97); }
+    .note::after { display: none; }
+    .pop { max-width: calc(100vw - 16px); max-height: calc(100vh - 70px); overflow-y: auto; }
+    .pop .prod { grid-template-columns: 1fr; }
+    .tip { max-width: calc(100vw - 40px); }
+    .side { top: 58px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+    .pop .win-view iframe { width: 100%; height: 100%; transform: none; }
+    .side-x { width: 28px; height: 28px; top: 8px; right: 8px; }
+    .side-x svg { width: 9px; height: 9px; }
+    .tip button { width: 22px; height: 22px; line-height: 22px; font-size: 9px; }
+  }
   .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 </style>
 </head>
@@ -283,7 +300,7 @@
     <div class="bar-title">KRAKEN&nbsp;&nbsp;<span>ROBOTICS</span></div>
     <div class="group">
       <button class="btn" id="notesBtn" aria-pressed="false">Notes</button>
-      <a class="btn" href="Kraken_Robotics_Investment_Thesis.pdf?v=13" download="Kraken_Robotics_Investment_Thesis.pdf">&#8595;&nbsp;PDF</a>
+      <a class="btn" id="pdfBtn" href="Kraken_Robotics_Investment_Thesis.pdf" download="Kraken_Robotics_Investment_Thesis.pdf">&#8595;&nbsp;PDF</a>
     </div>
   </div>
   <div class="pages" id="pages"></div>
@@ -724,6 +741,7 @@
 <script>
 // bump V whenever the thesis pages change, so browsers fetch the new pages instead of old cached ones
 const V = 15;
+document.getElementById("pdfBtn").href = `Kraken_Robotics_Investment_Thesis.pdf?v=${V}`;
 // the reader: one picture per page, with the PDF's links laid over it as clickable areas
 (async function () {
   const N = 9, box = document.getElementById("pages"), reader = document.getElementById("reader");
@@ -796,13 +814,18 @@ const V = 15;
     box.appendChild(el); return el;
   });
   function lay() {
-    const gap = 28;
+    const gap = 28; let below = 0;
     NOTES.forEach((n, i) => {
       const pg = document.getElementById("p" + n.page); if (!pg) return;
       const el = els[i];
       // the same size as the thesis's own text: 10pt Arial on a 595pt-wide page, scaled like the page
       el.style.fontSize = (pg.offsetWidth * 10 / 595.32).toFixed(2) + "px";
       el.style.top = pg.offsetTop + n.y * pg.offsetHeight + "px";
+      // a phone has no room beside the pages: the note lies over the page, at its spot, in readable type
+      if (innerWidth <= 640) { el.style.fontSize = "12.5px"; el.style.left = "8px"; el.style.right = "8px";
+        // ...stacked, so a long note never covers the next one
+        const top = Math.max(pg.offsetTop + n.y * pg.offsetHeight, below + 8); el.style.top = top + "px";
+        below = top + el.offsetHeight; return; }
       if (n.side === "left") { el.style.left = ""; el.style.right = `calc(100% + ${gap}px)`; }
       else { el.style.right = ""; el.style.left = `calc(100% + ${gap}px)`; }
     });
@@ -892,7 +915,7 @@ const V = 15;
     for (const t of TIPS) {
       if (seen.includes(t.id)) continue;
       const pg = document.getElementById("p" + t.page); if (!pg) continue;
-      const el = document.createElement("div"); el.className = "tip" + (t.x > .7 || t.right ? " r" : "") + (t.up ? " up" : "") + (t.left ? " l" : "");
+      const el = document.createElement("div"); el.className = "tip" + (t.up ? " up" : ""); el._f = t.x > .7 || t.right ? .8 : t.left ? .2 : .5; el._x = t.x;
       el.style.left = t.x * 100 + "%"; el.style.top = t.y * 100 + "%";
       // one bubble for two areas: it spans both, with an arrow to each
       if (t.x2) { el.classList.add("span"); el.style.left = (t.x + t.x2) / 2 * 100 + "%";
@@ -900,6 +923,10 @@ const V = 15;
       el.innerHTML = `<span></span><button aria-label="Close">\u2715</button>`; el.querySelector("span").textContent = t.text;
       el.querySelector("button").addEventListener("click", e => { e.stopPropagation(); close(t, el); });
       pg.appendChild(el);
+      // keep the bubble inside the page: slide it along its arrow when it would run over an edge
+      if (!t.x2) new ResizeObserver(() => { const W = pg.offsetWidth, w = el.offsetWidth, a = el._x * W, m = 6;
+        let f = el._f; f = Math.min(f, (a - m) / w); f = Math.max(f, (a + w - (W - m)) / w);
+        el.style.setProperty("--f", Math.max(0, Math.min(1, f))); }).observe(pg);
       // a sentinel at the bubble's spot: the bubble appears once that part of the page is well in view
       const s = document.createElement("i"); s.className = "tip-at"; s.style.top = t.y * 100 + "%"; pg.appendChild(s);
       pending.push({ s, el });
@@ -919,6 +946,10 @@ const V = 15;
     new MutationObserver(check).observe(rd, { attributes: true, attributeFilter: ["class"] }); check();
   }
   pop.addEventListener("pointerenter", () => clearTimeout(hideT));
+  document.addEventListener("pointerdown", e => {
+    if (!pop.classList.contains("on") || pop.contains(e.target) || (e.target.classList && e.target.classList.contains("hot"))) return;
+    hide();
+  });
   pop.addEventListener("pointerleave", e => { if (e.relatedTarget === null && pop.querySelector("iframe")) return; hideSoon(); });
   // ...and close it once the pointer is back on the page, away from the window and its marker
   document.addEventListener("pointermove", e => {
@@ -954,6 +985,7 @@ const V = 15;
       return;
     }
     x = Math.max(10, Math.min(innerWidth - pw - 10, x));
+    if (y + ph > innerHeight - 8) y = Math.max(60, Math.min(y, innerHeight - ph - 8));
     pop.style.left = x + "px"; pop.style.top = y + "px";
   }
   function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 220); }
