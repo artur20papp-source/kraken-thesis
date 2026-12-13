@@ -253,6 +253,11 @@
   /* a bubble above its area, pointing down */
   .tip.up { margin-top: -9px; transform: translate(-50%, calc(-100% - 14px)); } .tip.up.in { transform: translate(-50%, -100%); }
   .tip.up::before { top: auto; bottom: -4px; }
+  .tip.span { transform: translateY(14px); max-width: none; justify-content: center; text-align: center; box-sizing: border-box; }
+  .tip.span.in { transform: none; }
+  .tip.span::before { left: var(--a1); }
+  .tip.span::after { content: ""; position: absolute; left: var(--a2); top: -4px; width: 8px; height: 8px; margin-left: -4px;
+                     background: #3a2257; transform: rotate(45deg); border-radius: 2px; }
   /* a bubble that opens to the right of its arrow */
   .tip.l { transform: translate(-20%, 14px); } .tip.l.in { transform: translate(-20%, 0); } .tip.l::before { left: 20%; }
   .tip-at { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -874,7 +879,7 @@ const V = 15;
   const TIPS = [
     { id: "price", page: 1, x: .5688, y: .268, text: "Hover to see the share price chart" },
     { id: "uuv", page: 2, x: .3058, y: .152, text: "Click UUVs to see Kraken's systems inside an underwater drone" },
-    { id: "markets", page: 2, x: .3787, y: .2175, text: "Hover offshore energy or ocean science to see the products" },
+    { id: "markets", page: 2, x: .3787, x2: .6307, y: .2175, text: "Hover offshore energy or ocean science to see the products" },
     { id: "map", page: 5, x: .378, y: .418, text: "Hover an accident on the map to read the news story" },
     { id: "banks", page: 7, x: .7366, y: .2951, text: "Hover to see what the banks expect" }
   ];
@@ -888,6 +893,10 @@ const V = 15;
       const pg = document.getElementById("p" + t.page); if (!pg) continue;
       const el = document.createElement("div"); el.className = "tip" + (t.x > .7 || t.right ? " r" : "") + (t.up ? " up" : "") + (t.left ? " l" : "");
       el.style.left = t.x * 100 + "%"; el.style.top = t.y * 100 + "%";
+      // one bubble for two areas: it spans both, with an arrow to each
+      if (t.x2) { const pad = .03, w = t.x2 - t.x + 2 * pad; el.classList.add("span");
+        Object.assign(el.style, { left: (t.x - pad) * 100 + "%", width: w * 100 + "%" });
+        el.style.setProperty("--a1", pad / w * 100 + "%"); el.style.setProperty("--a2", (1 - pad / w) * 100 + "%"); }
       el.innerHTML = `<span></span><button aria-label="Close">\u2715</button>`; el.querySelector("span").textContent = t.text;
       el.querySelector("button").addEventListener("click", e => { e.stopPropagation(); close(t, el); });
       pg.appendChild(el);
